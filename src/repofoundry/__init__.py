@@ -1,1 +1,4 @@
-"""RepoFoundry's initial contracts and diagnostics."""
+"""RepoFoundry 软件包。
+
+CLI 调用 Work 服务，服务依赖契约和事件存储；本模块不初始化数据库或执行项目操作。
+"""

@@ -1,6 +1,6 @@
 # RepoFoundry
 
-面向仓库、独立于 Agent Harness 的 AI 辅助开发基础设施。当前为 M0 契约与诊断原型，术语和长期需求见 [PROJECT_BRIEF.md](PROJECT_BRIEF.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，进度见 [docs/MILESTONE.md](docs/MILESTONE.md)。
+面向仓库、独立于 Agent Harness 的 AI 辅助开发基础设施。当前为 M1 最小 Work 闭环，术语和长期需求见 [PROJECT_BRIEF.md](PROJECT_BRIEF.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，进度见 [docs/MILESTONE.md](docs/MILESTONE.md)。
 
 ## 目录与归属
 
@@ -28,4 +28,21 @@ uv run repofoundry schema event > event.schema.json
 uv run pytest
 ```
 
-doctor 默认检查当前目录，也可接收接入项目根目录或 Manifest 文件。它仅检查配置声明，不执行接入项目的命令或验证能力真实存在。示例为契约样本，尚未接入 Work 功能。
+doctor 默认检查当前目录，也可接收接入项目根目录或 Manifest 文件。它仅检查配置声明，不执行接入项目的命令或验证能力真实存在。示例为契约样本；运行 Work 写入命令会在示例目录创建事件存储。
+
+## M1 Work 使用示例
+
+以下命令中的 `PATH` 是接入项目根目录，其 Manifest 需声明 `work`、`checkpoint` 和事件存储位置。请先替换示例中的 ID 和证据；这些命令会写入该接入项目声明的 SQLite 文件。
+
+```sh
+uv run repofoundry work open "Fix issue" --project PATH
+uv run repofoundry work status --project PATH
+uv run repofoundry work checkpoint WORK_ID --project PATH --progress "Implementation complete" --verification not-run --scope "Tests not yet run" --evidence "git status: clean" --unresolved "Verification pending"
+uv run repofoundry work close WORK_ID --project PATH
+uv run repofoundry events export --project PATH > events.jsonl
+uv run repofoundry events import events.jsonl --project PATH
+```
+
+验证状态只能是 `passed`、`failed`、`not-run`、`blocked` 或 `unknown`；证据引用、进度和范围由调用者提供。`status --all` 包含已关闭工作。导入以文件顺序整批提交，重复导入相同事件不会重复写入。具体边界见 [架构说明](ARCHITECTURE.md)。
+
+完整的输入、输出、事件字段和失败场景见 [M1 观察与交互点](docs/guides/m1-interactions.md)。

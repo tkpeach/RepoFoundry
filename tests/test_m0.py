@@ -1,3 +1,4 @@
+"""验证 M0 的 CLI、Schema 和配置诊断入口。"""
 import json
 from pathlib import Path
 
@@ -26,6 +27,7 @@ def test_examples():
 
 
 def test_doctor_failures(tmp_path):
+    """缺失、损坏或不符合接入契约的配置应返回失败。"""
     assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
     folder = tmp_path / ".foundation"
     folder.mkdir()
