@@ -1,0 +1,38 @@
+import json
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from repofoundry.cli import app
+
+runner = CliRunner()
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_help_and_schemas():
+    assert runner.invoke(app, ["--help"]).exit_code == 0
+    for name in ("project", "work", "event"):
+        result = runner.invoke(app, ["schema", name])
+        assert result.exit_code == 0
+        assert json.loads(result.stdout)["type"] == "object"
+    assert runner.invoke(app, ["schema", "missing"]).exit_code != 0
+
+
+def test_examples():
+    for name in ("cpp", "python"):
+        result = runner.invoke(app, ["doctor", str(ROOT / "examples" / name)])
+        assert result.exit_code == 0, result.output
+        assert "Diagnostic only" in result.output
+
+
+def test_doctor_failures(tmp_path):
+    assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
+    folder = tmp_path / ".foundation"
+    folder.mkdir()
+    manifest = folder / "project.yaml"
+    manifest.write_text("protocol_version: [broken", encoding="utf-8")
+    assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
+    manifest.write_text("protocol_version: '9'\n", encoding="utf-8")
+    assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
+    manifest.write_text((ROOT / "examples/python/.foundation/project.yaml").read_text().replace("[work, checkpoint]", "[work]"), encoding="utf-8")
+    assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0

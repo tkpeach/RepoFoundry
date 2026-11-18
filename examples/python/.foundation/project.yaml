@@ -1,0 +1,11 @@
+# Example integrating project manifest, not RepoFoundry's own configuration.
+protocol_version: '0.1'
+project_id: example-python
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+verification:
+  kind: automated
+  description: 运行项目测试
+  command: python -m pytest
+recording_policy: advisory
+plugins: {}
