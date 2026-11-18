@@ -1,6 +1,6 @@
 # RepoFoundry
 
-面向仓库、独立于 Agent Harness 的 AI 辅助开发基础设施。当前为 M1 最小 Work 闭环，术语和长期需求见 [PROJECT_BRIEF.md](PROJECT_BRIEF.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，进度见 [docs/MILESTONE.md](docs/MILESTONE.md)。
+面向仓库、独立于 Agent Harness 的 AI 辅助开发基础设施。当前为 M2 跨会话 Work 上下文原型，术语和长期需求见 [PROJECT_BRIEF.md](PROJECT_BRIEF.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，进度见 [docs/MILESTONE.md](docs/MILESTONE.md)。
 
 ## 目录与归属
 
@@ -36,13 +36,28 @@ doctor 默认检查当前目录，也可接收接入项目根目录或 Manifest 
 
 ```sh
 uv run repofoundry work open "Fix issue" --project PATH
+uv run repofoundry work criteria WORK_ID --project PATH --text "Review changes" --reason "Initial verification criteria"
 uv run repofoundry work status --project PATH
-uv run repofoundry work checkpoint WORK_ID --project PATH --progress "Implementation complete" --verification not-run --scope "Tests not yet run" --evidence "git status: clean" --unresolved "Verification pending"
-uv run repofoundry work close WORK_ID --project PATH
+uv run repofoundry work checkpoint WORK_ID --project PATH --progress "Review complete" --verification passed --scope "Manual review" --evidence "review record: passed"
+uv run repofoundry work close WORK_ID --project PATH --reason "Review completed"
 uv run repofoundry events export --project PATH > events.jsonl
 uv run repofoundry events import events.jsonl --project PATH
 ```
 
-验证状态只能是 `passed`、`failed`、`not-run`、`blocked` 或 `unknown`；证据引用、进度和范围由调用者提供。`status --all` 包含已关闭工作。导入以文件顺序整批提交，重复导入相同事件不会重复写入。具体边界见 [架构说明](ARCHITECTURE.md)。
+验证状态只能是 `passed`、`failed`、`not-run`、`blocked` 或 `unknown`；证据引用、进度和范围由调用者提供。关闭必须提供理由，并有针对当前 Work 验证条件的通过记录；条件变更需提供理由并重新验证。`status --all` 包含已关闭工作。导入以文件顺序整批提交，重复导入相同事件不会重复写入；旧格式关闭事件的导入限制见 [架构说明](ARCHITECTURE.md)。
 
 完整的输入、输出、事件字段和失败场景见 [M1 观察与交互点](docs/guides/m1-interactions.md)。
+
+## M2 跨会话使用
+
+接入项目维护者可运行 `repofoundry codex-entry` 查看建议的简短 `AGENTS.md` 内容，并自行合并到接入项目的 Agent 入口；命令不会写入或覆盖文件。这是 Advisory 指导，不强制控制 Agent。
+
+```sh
+uv run repofoundry context --project PATH
+uv run repofoundry context --history --project PATH
+uv run repofoundry work evidence WORK_ID --project PATH --text "Decision: keep SQLite" --kind human-judgment
+uv run repofoundry work resume WORK_ID --project PATH
+uv run repofoundry work handoff WORK_ID --project PATH
+```
+
+`context` 默认展示未关闭 Work 的最近记录及历史记录数量；使用 `--history` 显示历史失败和附加证据。这里指项目开发上下文，而非模型或 Harness 的会话上下文。Agent 主动读取后，输出可作为工具结果进入当前会话。`resume` 恢复指定未关闭 Work 的记录；`handoff` 生成指定 Work（包括已关闭项）的 JSON 交接快照，两者也可使用 `--history` 查看该 Work 的历史。记录不自动证明当前工作树或验证状态。检查点可增加 `--capture-git` 采集 Git 状态作为证据；也可继续使用 `--evidence` 提供其他证据。详见 [M2 观察与交互点](docs/guides/m2-interactions.md)。

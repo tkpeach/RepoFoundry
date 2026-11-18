@@ -1,6 +1,6 @@
 """接入契约和事件数据模型。
 
-Manifest 决定项目身份和存储位置；DevelopmentEvent 是存储的原始记录；
+Manifest 指定存储位置；DevelopmentEvent 是存储的原始记录；
 WorkRecord 是重放事件后的状态。CLI 同时从这些模型生成 JSON Schema。
 """
 from datetime import datetime
@@ -31,7 +31,8 @@ class VerificationDescriptor(Contract):
     """接入项目声明的验证方式；command 在 M1 中不会被执行。"""
 
     kind: Literal["automated", "manual", "unavailable"]
-    description: str = Field(min_length=1)
+    # 三种验证方式都需要非空白说明；自动化入口不一定是本地命令。
+    description: str = Field(min_length=1, pattern=r"\S")
     command: Optional[str] = None
 
 
@@ -39,7 +40,8 @@ class ProjectManifest(Contract):
     """接入项目配置，由 doctor 和 WorkService 分别读取。"""
 
     protocol_version: Literal["0.1"]
-    project_id: str = Field(min_length=1, pattern=r"^[a-z0-9][a-z0-9._-]*$")
+    # 仅为读取旧配置保留；不参与身份识别或数据隔离。
+    project_id: Optional[str] = None
     # Relative paths are resolved against the manifest's project root.
     event_store: str = Field(min_length=1)
     capabilities: List[str] = Field(min_length=1)
@@ -52,9 +54,11 @@ class WorkRecord(Contract):
     """当前状态投影，不是独立持久化的事实来源。"""
 
     work_id: UUID
-    project_id: str = Field(min_length=1)
     title: str = Field(min_length=1)
     status: str = Field(min_length=1)
+    verification_criteria: Optional[str] = None
+    verification_criteria_event_id: Optional[UUID] = None
+    close_reason: Optional[str] = None
     progress: str = ""
     verification_status: VerificationStatus = VerificationStatus.unknown
     verification_scope: str = ""
@@ -66,12 +70,13 @@ class DevelopmentEvent(Contract):
     """事件信封；payload 具体语义由重放逻辑检查。"""
 
     event_id: UUID
-    project_id: str = Field(min_length=1)
+    # 旧事件字段；新事件不填写，导入导出时保留原值。
+    project_id: Optional[str] = None
     work_id: UUID
     schema_version: Literal["0.1"]
     occurred_at: datetime
     source: str = Field(min_length=1)
     correlation_id: Optional[str] = None
-    event_type: Literal["WorkOpened", "CheckpointRecorded", "WorkStatusChanged", "EvidenceAttached"]
+    event_type: Literal["WorkOpened", "CheckpointRecorded", "WorkStatusChanged", "EvidenceAttached", "VerificationCriteriaSet"]
     assertion_kind: Literal["fact", "human-judgment", "agent-inference"]
     payload: Dict[str, Any]

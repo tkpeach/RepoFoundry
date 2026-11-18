@@ -38,3 +38,19 @@ def test_doctor_failures(tmp_path):
     assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
     manifest.write_text((ROOT / "examples/python/.foundation/project.yaml").read_text().replace("[work, checkpoint]", "[work]"), encoding="utf-8")
     assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
+
+
+def test_automated_verification_can_use_external_entry(tmp_path):
+    """自动验证可以依赖 CI，但必须提供非空白说明。"""
+    folder = tmp_path / ".foundation"
+    folder.mkdir()
+    manifest = folder / "project.yaml"
+    manifest.write_text("""protocol_version: '0.1'
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+verification: {kind: automated, description: 'Run the CI pipeline'}
+recording_policy: advisory
+""", encoding="utf-8")
+    assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code == 0
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace('Run the CI pipeline', '   '), encoding="utf-8")
+    assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0

@@ -33,7 +33,7 @@ def doctor(path: Optional[Path] = typer.Argument(None, help="Integrating project
     if missing:
         typer.echo(f"Missing required capabilities: {', '.join(sorted(missing))}", err=True)
         raise typer.Exit(code=1)
-    typer.echo(f"Manifest valid: {project.project_id}\nProject root: {root}\nProtocol: {project.protocol_version}")
+    typer.echo(f"Manifest valid\nProject root: {root}\nProtocol: {project.protocol_version}")
     typer.echo("Diagnostic only: capabilities, event storage, agent entry and verification were not executed or checked.")
 
 
@@ -93,12 +93,16 @@ def work_status(path: Path = typer.Option(Path("."), "--project"), all: bool = t
 
 
 @work_app.command("checkpoint")
-def work_checkpoint(work_id: str, progress: str = typer.Option(...), verification: str = typer.Option(...), scope: str = typer.Option(...), evidence: list[str] = typer.Option(...), unresolved: list[str] = typer.Option([]), path: Path = typer.Option(Path("."), "--project")):
+def work_checkpoint(work_id: str, progress: str = typer.Option(...), verification: str = typer.Option(...), scope: str = typer.Option(...), evidence: list[str] = typer.Option([]), unresolved: list[str] = typer.Option([]), path: Path = typer.Option(Path("."), "--project"), capture_git: bool = typer.Option(False, "--capture-git")):
     """Persist progress, verification scope, evidence and unresolved items."""
     from uuid import UUID
     try:
         s = service(path)
-        # 这些值是调用方的记录，底座不会自行执行验证或核验证据。
+        # Git 采集是可选的附加证据；失败时不写入事件。
+        if capture_git:
+            from repofoundry.git_evidence import capture_git as capture
+            evidence = list(evidence) + [capture(s.root)]
+        # 用户声明和采集到的 Git 状态均不代表验证工具结果。
         event = s.record(UUID(work_id), "CheckpointRecorded", {"status": "open", "progress": progress, "verification_status": verification, "verification_scope": scope, "evidence": evidence, "unresolved": unresolved})
         typer.echo(f"Checkpoint persisted: {event.event_id}")
     except Exception as exc:
@@ -106,12 +110,12 @@ def work_checkpoint(work_id: str, progress: str = typer.Option(...), verificatio
 
 
 @work_app.command("close")
-def work_close(work_id: str, path: Path = typer.Option(Path("."), "--project")):
+def work_close(work_id: str, reason: str = typer.Option(..., "--reason", help="Reason for closing."), path: Path = typer.Option(Path("."), "--project")):
     """Close tracked work."""
     from uuid import UUID
     try:
         s = service(path)
-        event = s.record(UUID(work_id), "WorkStatusChanged", {"status": "closed"})
+        event = s.record(UUID(work_id), "WorkStatusChanged", {"status": "closed", "reason": reason})
         typer.echo(f"Work closed and persisted: {event.event_id}")
     except Exception as exc:
         fail(exc)
@@ -123,8 +127,8 @@ def events_export(path: Path = typer.Option(Path("."), "--project")):
     try:
         s = service(path)
         # 标准输出仅含 JSONL，便于重定向或传给其他工具。
-        for event in s.store.events(s.manifest.project_id):
-            typer.echo(event.model_dump_json())
+        for event in s.store.events():
+            typer.echo(event.model_dump_json(exclude_unset=True))
     except Exception as exc:
         fail(exc)
 
@@ -137,5 +141,71 @@ def events_import(file: Path, path: Path = typer.Option(Path("."), "--project"))
         with file.open(encoding="utf-8") as f:
             count = s.import_events(f)
         typer.echo(f"Events persisted: {count}")
+    except Exception as exc:
+        fail(exc)
+
+
+@app.command("codex-entry")
+def codex_entry():
+    """Print a suggested AGENTS.md entry without modifying project files."""
+    typer.echo("""## RepoFoundry
+
+For tracked development work, use `repofoundry work status` and
+`repofoundry context` to find unfinished work. Open a work item when needed.
+Record work-specific verification criteria with `repofoundry work criteria`.
+Before ending a session, record progress with `repofoundry work checkpoint`;
+include the verification status and scope, evidence, and unresolved items.
+Use `repofoundry work resume WORK_ID` to restore a work context and
+`repofoundry work handoff WORK_ID` to prepare a handoff. Closing requires a
+reason and a passed record for the current criteria. These instructions are
+advisory; project code and verification tools remain the sources of truth.""")
+
+
+@app.command("context")
+def context_command(path: Path = typer.Option(Path("."), "--project"), history: bool = typer.Option(False, "--history", help="Include historical failures and evidence.")):
+    """Show recorded context for unfinished work in this project."""
+    try:
+        typer.echo(json.dumps(service(path).context(include_history=history), ensure_ascii=False, indent=2))
+    except Exception as exc:
+        fail(exc)
+
+
+@work_app.command("resume")
+def work_resume(work_id: str, path: Path = typer.Option(Path("."), "--project"), history: bool = typer.Option(False, "--history", help="Include this work item's history.")):
+    """Show the saved context of an unfinished work item."""
+    try:
+        typer.echo(json.dumps(service(path).context(work_id, require_open=True, include_history=history), ensure_ascii=False, indent=2))
+    except Exception as exc:
+        fail(exc)
+
+
+@work_app.command("handoff")
+def work_handoff(work_id: str, path: Path = typer.Option(Path("."), "--project"), history: bool = typer.Option(False, "--history", help="Include this work item's history.")):
+    """Generate a handoff snapshot from recorded work events."""
+    try:
+        typer.echo(json.dumps(service(path).context(work_id, include_history=history), ensure_ascii=False, indent=2))
+    except Exception as exc:
+        fail(exc)
+
+
+@work_app.command("evidence")
+def work_evidence(work_id: str, text: str = typer.Option(..., "--text"), kind: str = typer.Option("human-judgment", "--kind"), path: Path = typer.Option(Path("."), "--project")):
+    """Attach a decision, constraint, failure note or evidence reference."""
+    from uuid import UUID
+    try:
+        s = service(path)
+        event = s.record(UUID(work_id), "EvidenceAttached", {"evidence": text}, assertion_kind=kind)
+        typer.echo(f"Evidence persisted: {event.event_id}")
+    except Exception as exc:
+        fail(exc)
+
+
+@work_app.command("criteria")
+def work_criteria(work_id: str, text: str = typer.Option(..., "--text", help="Work-specific verification criteria."), reason: str = typer.Option(..., "--reason", help="Reason for setting or changing the criteria."), path: Path = typer.Option(Path("."), "--project")):
+    """Record or change work-specific verification criteria."""
+    from uuid import UUID
+    try:
+        event = service(path).record(UUID(work_id), "VerificationCriteriaSet", {"criteria": text, "reason": reason})
+        typer.echo(f"Verification criteria persisted: {event.event_id}")
     except Exception as exc:
         fail(exc)

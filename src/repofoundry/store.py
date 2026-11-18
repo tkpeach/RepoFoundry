@@ -27,22 +27,34 @@ def project(events):
             if e.event_type == "WorkOpened":
                 if key in works:
                     raise StoreError("Work already exists")
-                works[key] = WorkRecord(work_id=e.work_id, project_id=e.project_id,
-                                        title=p["title"], status="open")
+                works[key] = WorkRecord(work_id=e.work_id, title=p["title"], status="open")
             else:
                 if key not in works:
                     raise StoreError("Work does not exist")
                 w = works[key]
                 if w.status == "closed":
                     raise StoreError("Work is closed")
+                if e.event_type == "VerificationCriteriaSet":
+                    if any(not isinstance(p.get(k), str) or not p[k].strip() for k in ("criteria", "reason")):
+                        raise StoreError("Criteria and reason must be non-empty")
+                    if p.get("previous_criteria_event_id") != (str(w.verification_criteria_event_id) if w.verification_criteria_event_id else None):
+                        raise StoreError("Previous criteria reference does not match current criteria")
+                    w.verification_criteria = p["criteria"]
+                    w.verification_criteria_event_id = e.event_id
+                    # 旧验证结果不能证明新条件成立。
+                    w.verification_status = VerificationStatus.unknown
+                    w.verification_scope = ""
+                    w.evidence = []
                 # Checkpoint 更新最近一次记录的内容；原始历史仍保留在事件流中。
-                if e.event_type == "CheckpointRecorded":
+                elif e.event_type == "CheckpointRecorded":
                     if p["status"] != "open":
                         raise StoreError("Checkpoint status must be open")
                     if any(not isinstance(p[k], str) or not p[k].strip() for k in ("progress", "verification_scope")):
                         raise StoreError("Progress and verification scope are required")
                     if not isinstance(p["evidence"], list) or not p["evidence"] or any(not isinstance(x, str) or not x.strip() for x in p["evidence"]):
                         raise StoreError("At least one evidence reference is required")
+                    if "criteria_event_id" in p and p["criteria_event_id"] != (str(w.verification_criteria_event_id) if w.verification_criteria_event_id else None):
+                        raise StoreError("Checkpoint references outdated verification criteria")
                     w.progress = p["progress"]
                     w.verification_status = VerificationStatus(p["verification_status"])
                     w.verification_scope = p["verification_scope"]
@@ -54,18 +66,19 @@ def project(events):
                     if p["status"] != "closed":
                         raise StoreError("Unsupported work status")
                     w.status = "closed"
+                    w.close_reason = p.get("reason")
                 elif e.event_type == "EvidenceAttached":
                     evidence = p["evidence"]
                     if not isinstance(evidence, str) or not evidence:
                         raise StoreError("Evidence must be a non-empty string")
-                    w.evidence.append(evidence)
+                    # 附加证据保留在历史事件中，不改变最近检查点的状态投影。
         except (KeyError, TypeError, ValueError) as exc:
             raise StoreError(f"Invalid {e.event_type} event: {exc}") from exc
     return works
 
 
 class EventStore:
-    """负责事件持久化；project_id 隔离事件流，event_id 在数据库内唯一。"""
+    """负责单个事件存储的持久化；event_id 在数据库内唯一。"""
 
     def __init__(self, path: Path):
         self.path = path
@@ -74,21 +87,30 @@ class EventStore:
         """按需创建数据库和事件表；不创建项目 Manifest。"""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(str(self.path), timeout=10, isolation_level=None)
-        db.execute("CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE, project_id TEXT NOT NULL, body TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE, body TEXT NOT NULL)")
         return db
 
     @staticmethod
-    def _events(db, project_id):
+    def _events(db):
         return [DevelopmentEvent.model_validate_json(row[0]) for row in db.execute(
-            "SELECT body FROM events WHERE project_id = ? ORDER BY seq", (project_id,))]
+            "SELECT body FROM events ORDER BY seq")]
 
-    def events(self, project_id):
+    def events(self):
         """读取一个接入项目的完整事件流，供重放和导出使用。"""
         db = self.connect()
         try:
-            return self._events(db, project_id)
+            events = self._events(db)
+            self._check_legacy(events)
+            return events
         finally:
             db.close()
+
+    @staticmethod
+    def _check_legacy(events):
+        # 旧版同一数据库可能包含多个项目流；不能静默合并这些历史数据。
+        ids = {e.project_id for e in events if e.project_id is not None}
+        if len(ids) > 1:
+            raise StoreError("Legacy store contains multiple project IDs; separate the streams before use")
 
     def append(self, events: Iterable[DevelopmentEvent]):
         """整批原子追加；同 ID 同内容视为重试，不同内容视为冲突。"""
@@ -97,18 +119,43 @@ class EventStore:
         try:
             # 获取写锁后再检查已有事件和流状态，避免并发写入绕过检查。
             db.execute("BEGIN IMMEDIATE")
+            existing_events = self._events(db)
+            self._check_legacy(existing_events + events)
+            legacy_column = any(row[1] == "project_id" for row in db.execute("PRAGMA table_info(events)"))
             added = 0
             for e in events:
-                body = json.dumps(e.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                body = json.dumps(e.model_dump(mode="json", exclude_unset=True), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
                 existing = db.execute("SELECT body FROM events WHERE event_id = ?", (str(e.event_id),)).fetchone()
                 if existing:
-                    if json.loads(existing[0]) != json.loads(body):
+                    if DevelopmentEvent.model_validate_json(existing[0]).model_dump(mode="json") != e.model_dump(mode="json"):
                         raise StoreError(f"Event ID conflict: {e.event_id}")
                     continue
-                # Reject invalid streams before inserting, including events after close.
-                project(self._events(db, e.project_id) + [e])
-                db.execute("INSERT INTO events(event_id, project_id, body) VALUES (?, ?, ?)",
-                           (str(e.event_id), e.project_id, body))
+                # 写锁内依据最新投影校验，防止并发条件变更绕过关闭门禁。
+                existing_stream = self._events(db)
+                current = project(existing_stream)
+                w = current.get(str(e.work_id))
+                if e.event_type == "CheckpointRecorded" and w and w.verification_criteria_event_id:
+                    if e.payload.get("criteria_event_id") != str(w.verification_criteria_event_id):
+                        raise StoreError("Checkpoint must reference the current verification criteria")
+                if e.event_type == "WorkStatusChanged" and e.payload.get("status") == "closed":
+                    problems = []
+                    reason = e.payload.get("reason")
+                    if not isinstance(reason, str) or not reason.strip():
+                        problems.append("close reason is required")
+                    if not w or not w.verification_criteria_event_id:
+                        problems.append("verification criteria are required")
+                    if not w or w.verification_status != VerificationStatus.passed:
+                        problems.append("current verification criteria must be recorded as passed")
+                    if problems:
+                        raise StoreError("Cannot close work: " + "; ".join(problems))
+                # 旧事件仍可重放；新增关闭事件必须经过上述门禁。
+                project(existing_stream + [e])
+                if legacy_column:
+                    # 旧表的 NOT NULL 列保留，仅为兼容旧表结构，不参与读取过滤。
+                    db.execute("INSERT INTO events(event_id, project_id, body) VALUES (?, ?, ?)",
+                               (str(e.event_id), e.project_id or "", body))
+                else:
+                    db.execute("INSERT INTO events(event_id, body) VALUES (?, ?)", (str(e.event_id), body))
                 added += 1
             db.commit()
             return added
