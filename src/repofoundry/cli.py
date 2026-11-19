@@ -158,7 +158,10 @@ include the verification status and scope, evidence, and unresolved items.
 Use `repofoundry work resume WORK_ID` to restore a work context and
 `repofoundry work handoff WORK_ID` to prepare a handoff. Closing requires a
 reason and a passed record for the current criteria. These instructions are
-advisory; project code and verification tools remain the sources of truth.""")
+advisory; project code and verification tools remain the sources of truth.
+For large history results, inspect batches with `repofoundry history --offset N`;
+judge relevance to the current question and inspect full events and references
+before drawing conclusions. RepoFoundry does not rank semantic relevance.""")
 
 
 @app.command("context")
@@ -209,3 +212,60 @@ def work_criteria(work_id: str, text: str = typer.Option(..., "--text", help="Wo
         typer.echo(f"Verification criteria persisted: {event.event_id}")
     except Exception as exc:
         fail(exc)
+
+
+@app.command("history")
+def history_command(path: Path = typer.Option(Path("."), "--project"), work_id: Optional[str] = typer.Option(None, "--work"), event_type: Optional[str] = typer.Option(None, "--type"), kind: Optional[str] = typer.Option(None, "--kind"), offset: int = typer.Option(0, "--offset"), event_id: Optional[str] = typer.Option(None, "--event")):
+    """Query recorded events in append order as JSON."""
+    from repofoundry.history import page, query, read_events
+    try:
+        events = query(read_events(service(path).store), work_id, event_type, kind)
+        if event_id is not None:
+            from uuid import UUID
+            if offset:
+                raise ValueError("--event cannot be combined with --offset")
+            target = UUID(event_id)
+            events = [e for e in events if e.event_id == target]
+            if not events:
+                raise ValueError("Event does not exist in the selected results")
+            result = [e.model_dump(mode="json", exclude_unset=True) for e in events]
+        else:
+            result = page(events, offset)
+            if not offset and not result["remaining"] and not any("omitted" in row for row in result["events"]):
+                result = result["events"]
+        typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+    except Exception as exc:
+        fail(exc)
+
+
+report_app = typer.Typer(no_args_is_help=True, help="Generate offline HTML reports.")
+app.add_typer(report_app, name="report")
+
+
+def generate_report(kind: str, output: Path, path: Path, work_id: Optional[str]):
+    """先完成只读查询和渲染，再以独占方式创建报告，保护已有文件。"""
+    from repofoundry.history import page, query, read_events
+    from repofoundry.reports import render_report
+    try:
+        events = query(read_events(service(path).store), work_id=work_id)
+        bounded = page(events)
+        if bounded["remaining"] or any("omitted" in row for row in bounded["events"]):
+            raise ValueError("Report exceeds the readable scope; use history batches to inspect events, narrow with --work, or inspect oversized events with history --event")
+        html = render_report(events, kind, work_id=work_id)
+        with output.open("x", encoding="utf-8") as f:
+            f.write(html)
+        typer.echo(f"Report generated: {output}")
+    except Exception as exc:
+        fail(exc)
+
+
+@report_app.command("timeline")
+def report_timeline(output: Path = typer.Option(..., "--output"), path: Path = typer.Option(Path("."), "--project"), work_id: Optional[str] = typer.Option(None, "--work")):
+    """Generate an offline development timeline."""
+    generate_report("timeline", output, path, work_id)
+
+
+@report_app.command("review")
+def report_review(output: Path = typer.Option(..., "--output"), path: Path = typer.Option(Path("."), "--project"), work_id: Optional[str] = typer.Option(None, "--work")):
+    """Generate an evidence-linked technical review."""
+    generate_report("review", output, path, work_id)

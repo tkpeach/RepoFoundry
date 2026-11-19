@@ -23,7 +23,7 @@
 | `repofoundry work evidence WORK_ID --text "Decision: keep SQLite" --kind human-judgment --project PATH` | 向未关闭工作附加决策、约束、失败说明或其他证据。`--text` 必填；`--kind` 可为 `fact`、`human-judgment`（默认）、`agent-inference`。 | 成功后输出持久化的事件 ID；标签表示记录者的分类，不是系统对真实性的证明。 |
 | `work checkpoint ... --capture-git` | 在既有检查点参数之外显式采集 `git status --short --branch`；可与重复的 `--evidence` 一起使用，也可作为唯一证据。 | Git 采集成功后与其余输入一起写入检查点；非 Git 仓库或命令失败时返回非零且不写入检查点。 |
 
-每个 `works` 项包含 `work`、`opened` 和 `last_checkpoint`（可能为 null）；历史事件只在传入 `--history` 后放入独立的 `history` 对象。`history_available` 是所选范围内的历史总数，其中最近检查点如果失败也会计入；`history_included` 表示历史列表是否已输出。事件对象保留 ID、时间、来源、断言类型和原始 payload，证据引用需要调用者自行查看。附加记录不等同于自动识别的技术决策或失败根因。当前仍读取全部事件，历史查询无分页或截断，记录多时输出可能较大。
+每个 `works` 项包含 `work`、`opened` 和 `last_checkpoint`（可能为 null）；历史事件只在传入 `--history` 后放入独立的 `history` 对象。`history_available` 是所选范围内的历史总数，其中最近检查点如果失败也会计入；`history_included` 表示历史列表是否已输出。事件对象保留 ID、时间、来源、断言类型和原始 payload，证据引用需要调用者自行查看。附加记录不等同于自动识别的技术决策或失败根因。当前仍读取全部事件；历史结果超出预算时不输出部分历史，而是引导使用 `history` 分批查询。当前工作投影仍可能较大。
 
 数据库中当前工作视图和历史经验逻辑分开，仍可通过事件关联追溯；如果以后将这些记录持久化为文档，应分别放在不同文档。当前工作投影是最近的记录，不保证与实时源码或验证工具的结果一致。
 

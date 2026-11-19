@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if kind == 'timeline' %}开发时间线{% else %}技术复盘{% endif %} · RepoFoundry</title>
+<style>
+:root{color-scheme:light dark;--bg:#f7f8fa;--panel:#fff;--text:#1b2939;--muted:#4e6073;--link:#1356a2;--line:#ced6df;--code:#f0f3f7}
+@media(prefers-color-scheme:dark){:root{--bg:#101820;--panel:#192632;--text:#e8edf3;--muted:#bbcad7;--link:#8fc7ff;--line:#526273;--code:#101b25}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,'Segoe UI',sans-serif}a{color:var(--link)}.wrap{max-width:74rem;margin:auto;padding:2rem 1.5rem 4rem}header{border-bottom:1px solid var(--line);padding-bottom:1rem}h1{font-size:clamp(1.8rem,4vw,2.5rem);line-height:1.2}h2{margin-top:2.4rem}h3{overflow-wrap:anywhere}p{max-width:72ch}.muted{color:var(--muted)}nav ul{padding-left:1.2rem}nav li{margin:.5rem 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:.55rem;padding:1rem 1.2rem;margin:1rem 0;break-inside:avoid}.meta{color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}.tag{display:inline-block;border:1px solid var(--line);border-radius:2rem;padding:.05rem .6rem;margin-right:.4rem;font-size:.85rem}pre{background:var(--code);border-radius:.35rem;padding:1rem;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}table{border-collapse:collapse;width:100%;min-width:32rem}th,td{border-bottom:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}.table{overflow-x:auto}footer{margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem}@media(max-width:600px){.wrap{padding:1rem}.card{padding:.8rem}}@media print{:root{color-scheme:light;--bg:white;--panel:white;--text:black;--muted:#333;--link:#17406b;--line:#aaa;--code:#f2f2f2}.wrap{max-width:none;padding:0}a{color:inherit}nav{display:none}pre{white-space:pre-wrap;overflow:visible}h2,h3{break-after:avoid}}
+</style>
+</head>
+<body><div class="wrap">
+<header><p class="muted">RepoFoundry · 可再生展示视图</p><h1>{% if kind == 'timeline' %}开发时间线{% else %}技术复盘{% endif %}</h1><p>本报告整理已保存的开发记录；声明类型由记录者提供，不代表独立核验。源码以工作树和 Git 为准，验证结果以验证工具为准。时间仅作辅助，事件按追加顺序排列。</p></header>
+<nav aria-label="目录"><h2>目录</h2><ul><li><a href="#overview">工作概览</a></li>{% if kind == 'review' %}<li><a href="#failures">历史失败</a></li><li><a href="#decisions">附加记录与条件</a></li><li><a href="#unresolved">未解决事项</a></li><li><a href="#conclusions">结论与推断</a></li>{% endif %}<li><a href="#events">原始事件</a></li></ul></nav>
+<main><section id="overview"><h2>工作概览</h2><p>范围：{% if work_id %}Work {{ work_id }}{% else %}整个事件库{% endif %}；包含该范围内全部 {{ entries|length }} 条事件，共 {{ works|length }} 项工作。本报告仅展示历史记录，不作为当前工作状态文档。</p>
+{% if works %}<div class="table"><table><thead><tr><th>工作</th><th>工作 ID</th></tr></thead><tbody>{% for w in works %}<tr><td>{{ w.title }}</td><td>{{ w.work_id }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>没有可显示的工作记录。</p>{% endif %}</section>
+{% if kind == 'review' %}
+<section id="failures"><h2>历史失败</h2><p class="muted">以下为被记录为 failed 的检查点，不自动推断失败原因。</p>{% for item in failures %}<div class="card"><p><a href="#event-{{ item.event.event_id }}">事件 {{ item.event.event_id }}</a> · {{ item.event.assertion_kind }}</p><pre><code>{{ item.payload }}</code></pre></div>{% else %}<p>没有记录为 failed 的检查点。</p>{% endfor %}</section>
+<section id="decisions"><h2>附加记录与验证条件</h2><p class="muted">附加记录可能包含决策或证据，原文由记录者分类；条件变更记录单独列示。</p>{% for item in evidence + criteria %}<div class="card"><p><a href="#event-{{ item.event.event_id }}">{{ item.event.event_type }} · {{ item.event.event_id }}</a> · {{ item.event.assertion_kind }}</p><pre><code>{{ item.payload }}</code></pre></div>{% else %}<p>没有附加记录或验证条件。</p>{% endfor %}</section>
+<section id="unresolved"><h2>历史检查点中的未解决事项</h2><p class="muted">以下是检查点当时记录的事项，不代表当前仍未解决。</p>{% for item in entries if item.event.event_type == 'CheckpointRecorded' and item.event.payload.get('unresolved') %}<div class="card"><p><a href="#event-{{ item.event.event_id }}">查看来源事件 {{ item.event.event_id }}</a></p><ul>{% for issue in item.event.payload.unresolved %}<li>{{ issue }}</li>{% endfor %}</ul></div>{% else %}<p>没有记录过未解决事项。</p>{% endfor %}</section>
+<section id="conclusions"><h2>结论与推断</h2><p>本报告不自动生成技术结论或根因推断。标记为 <code>agent-inference</code> 的原始记录可在下方事件中查看；其适用性需要人工判断。</p></section>
+{% endif %}
+<section id="events"><h2>原始事件</h2><p class="muted">按追加顺序；每条记录保留来源、断言分类和事件 ID。事实（fact）、人工判断（human-judgment）与 Agent 推断（agent-inference）均为记录者的分类。</p>{% for item in entries %}<article class="card" id="event-{{ item.event.event_id }}"><h3>{{ loop.index }}. {{ item.event.event_type }}</h3><p><span class="tag">{{ item.event.assertion_kind }}</span><span class="tag">{{ item.event.source }}</span></p><p class="meta">事件 {{ item.event.event_id }} · Work {{ item.event.work_id }} · 记录时间 {{ item.event.occurred_at.isoformat() }} · Schema {{ item.event.schema_version }}{% if item.event.correlation_id %} · 关联 {{ item.event.correlation_id }}{% endif %}</p><pre><code>{{ item.payload }}</code></pre></article>{% else %}<p>没有事件。</p>{% endfor %}</section></main>
+<footer class="muted">离线静态 HTML；不执行历史命令。原始事件以事件存储或 JSONL 为准。</footer>
+</div></body></html>

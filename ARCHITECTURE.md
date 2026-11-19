@@ -6,7 +6,7 @@
 
 RepoFoundry 采用 CLI-first：优先通过 CLI 提供可脚本化的能力，并通过接入项目的文件提供 Agent 可发现的使用入口。核心能力应与 CLI 表现层分离；其他接口按实际需求引入。底座按接入项目根目录解析 `.foundation/project.yaml`，未来通过接入项目配置和能力注册定位能力，经能力管线处理内部扩展点。接入项目保有自己的源码、工具和数据；事件记录与 Git 和验证工具各自的事实来源独立。Manifest 路径相对接入项目根目录；接入项目根目录由 `.foundation/project.yaml` 的父目录的父目录确定。M0 示例仅展示契约，不是已完成接入的完整项目。
 
-`src/repofoundry/models.py` 定义契约；`work.py` 提供不依赖 CLI 的 Work 服务；`store.py` 实现 SQLite 事件存储和重放；`cli.py` 提供命令入口。`examples/` 是配置样本；`tests/` 包含行为和失败场景。M2 通过 `context.py` 重建上下文，`git_evidence.py` 提供可选 Git 状态采集；仍不实现插件运行时或报告生成。
+`src/repofoundry/models.py` 定义契约；`work.py` 提供不依赖 CLI 的 Work 服务；`store.py` 实现 SQLite 事件存储和重放；`cli.py` 提供命令入口。`examples/` 是配置样本；`tests/` 包含行为和失败场景。`context.py` 重建上下文，`git_evidence.py` 提供可选 Git 状态采集，`history.py` 只读查询事件，`reports.py` 和内置模板生成历史报告；尚未实现插件运行时。
 
 ## M1 事件和 Work 设计
 
@@ -24,13 +24,19 @@ Manifest 的 `capabilities` 是声明，不证明能力已经实现；doctor 仍
 
 ## 依赖
 
-Typer 提供 CLI；Pydantic 提供验证与 Schema；PyYAML 用于读取 YAML；pytest 用于测试；hatchling 用于构建。它们引入升级和兼容性维护成本，版本限定在主要版本内，由 uv lock 固定解析。sqlite3 是标准库，M1 使用它保存事件；Jinja2 在实际报告实现时再引入，以避免提前维护未使用依赖。
+Typer 提供 CLI；Pydantic 提供验证与 Schema；PyYAML 用于读取 YAML；pytest 用于测试；hatchling 用于构建。Jinja2 用于离线 HTML 模板与自动转义，其依赖 MarkupSafe；需要维护模板安全和依赖升级。版本限定在主要版本内，由 uv lock 固定解析。sqlite3 是标准库，用于保存事件。
+
+## M3 历史查询和报告
+
+`history` 以只读连接读取现有事件库，可按 Work、事件类型和断言类型筛选，按追加顺序输出 JSON；它不会创建缺失的事件库。`report timeline` 和 `report review` 基于完整事件流或指定 Work 生成独立的离线 HTML，使用打包模板、内嵌 CSS 和 Jinja2 自动转义；报告不覆盖已有文件，也不执行历史命令。时间线和复盘均为历史记录文档，不生成当前状态文档；复盘中的未解决事项是历史检查点的记录，并非实时判断。
+
+报告保留事件 ID、来源与记录者的事实 / 人工判断 / Agent 推断分类；失败、附加记录、验证条件及历史未解决事项链接到原事件。不自动生成技术结论或根因，也不核验证据真实性。报告不是事实来源；历史查询按数量和字节预算分批输出，超长单条事件可按 ID 显式读取；Agent 根据问题判断相关性，底座不进行语义排序。报告超出同一预算时拒绝生成而非静默截断。当前仍读取完整事件库，没有报告内交互筛选或大量事件的数据库性能优化。
 
 ## M2 Context 与交接
 
 此处的 Context 指 RepoFoundry 从接入项目的持久化开发记录中生成的项目开发上下文，不是模型的 context window 或 Harness 的会话上下文。Agent 主动调用 CLI 后，输出可作为工具结果进入 Harness 会话上下文；其保留和压缩由 Harness 决定，RepoFoundry 不管理或自动注入模型上下文。两者的管理者、内容、生命周期和使用方式对比见 [M2 交互说明](docs/guides/m2-interactions.md)。
 
-`context` 使用一次事件读取重建未关闭 Work 和最近 Checkpoint；`resume` 限定未关闭的指定 Work；`handoff` 也可查看已关闭 Work。默认输出历史失败和附加记录的数量；显式传入 `--history` 才输出原始历史事件。`context --history` 查询整个事件库，`resume` 和 `handoff` 的历史限定于指定 Work。当前记录与历史在同一事件库中通过事件类型和视图逻辑分开；如未来以文档形式持久化，应分别生成不同文档并保留证据关联。最近 Checkpoint 是当时的记录，不证明当前工作树或验证状态。Context 不解析源码或 README，不自动发现未记录的决策；目前仍会读取整个事件库，历史查询无分页，性能和更细筛选留待实际需求。Handoff 是可再生快照，不新增交接事件、不强制关闭工作，也不生成 HTML。
+`context` 使用一次事件读取重建未关闭 Work 和最近 Checkpoint；`resume` 限定未关闭的指定 Work；`handoff` 也可查看已关闭 Work。默认输出历史失败和附加记录的数量；显式传入 `--history` 才输出原始历史事件。`context --history` 查询整个事件库，`resume` 和 `handoff` 的历史限定于指定 Work；历史结果超出输出预算时不返回部分记录，转而引导分批查询。当前记录与历史在同一事件库中通过事件类型和视图逻辑分开；如未来以文档形式持久化，应分别生成不同文档并保留证据关联。最近 Checkpoint 是当时的记录，不证明当前工作树或验证状态。Context 不解析源码或 README，不自动发现未记录的决策；目前仍会读取整个事件库，历史查询提供输出分页，但仍扫描整个事件库；性能和更细筛选留待实际需求。Handoff 是可再生快照，不新增交接事件、不强制关闭工作，也不生成 HTML。
 
 `work evidence` 用既有 EvidenceAttached 事件记录自由文本及调用者指定的事实、人工判断或 Agent 推断标签；标签是记录者的声明。`--capture-git` 执行固定的只读 Git status 命令，将采集结果作为检查点证据；失败时不写入该检查点。采集发生在提交事件之前，不能证明采集后工作树未变化，也不能证明验证通过。`codex-entry` 只输出可供接入项目维护者自行合并的 Advisory 入口，不修改项目文件。
 

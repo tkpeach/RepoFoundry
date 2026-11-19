@@ -41,9 +41,19 @@ def build_context(events, work_id=None, require_open=False, include_history=Fals
         "note": "Work state is recorded, not verified against the current repository. No historical commands were executed.",
     }
     if include_history:
-        response["history"] = {
-            "failed_checkpoints": [e.model_dump(mode="json", exclude_unset=True) for e in failed],
-            "attached_evidence": [e.model_dump(mode="json", exclude_unset=True) for e in evidence],
-            "criteria_changes": [e.model_dump(mode="json", exclude_unset=True) for e in criteria],
-        }
+        from repofoundry.history import page
+        relevant = {e.event_id for e in failed + evidence + criteria}
+        selected_history = [e for e in history_events if e.event_id in relevant]
+        bounded = page(selected_history)
+        if bounded["remaining"] or any("omitted" in row for row in bounded["events"]):
+            response["history_included"] = False
+            response["history_guidance"] = ("History exceeds the readable scope; use repofoundry history with "
+                "--work when applicable and --offset to inspect batches, then use --event for complete oversized records. "
+                "Judge relevance to the current question and verify references.")
+        else:
+            response["history"] = {
+                "failed_checkpoints": [e.model_dump(mode="json", exclude_unset=True) for e in failed],
+                "attached_evidence": [e.model_dump(mode="json", exclude_unset=True) for e in evidence],
+                "criteria_changes": [e.model_dump(mode="json", exclude_unset=True) for e in criteria],
+            }
     return response
