@@ -1,0 +1,57 @@
+"""为 Work 命令匹配框架入口、组合插件并解析服务。"""
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from typing import Callable, Tuple
+
+from repofoundry.models import ProjectManifest
+from repofoundry.plugin_catalog import PluginEntry, discover_project_plugins, read_plugin_entry
+from repofoundry.plugins import CapabilityRegistry, PluginError
+from repofoundry.work import WORK_CAPABILITIES, WorkService, read_project_manifest
+from repofoundry.work_extensions import WorkContribution, WorkExtensions
+
+
+FRAMEWORK_PLUGINS = Path(__file__).parent / "framework_plugins"
+WORK_MATCH_REASON = "The project manifest declares work and checkpoint."
+
+
+def checkpoint_notes(rules, _work, payload):
+    return [rule.text for rule in rules if rule.verification_status == payload.get("verification_status")]
+
+
+@dataclass(frozen=True)
+class WorkResolution:
+    manifest: ProjectManifest
+    provider: PluginEntry
+    plugins: Tuple[PluginEntry, ...]
+    factory: Callable[..., WorkService]
+
+    def create_service(self, root: Path) -> WorkService:
+        contributions = [
+            WorkContribution(plugin.name, annotate_checkpoint=partial(checkpoint_notes, plugin.checkpoint_annotations))
+            for plugin in self.plugins if plugin.checkpoint_annotations
+        ]
+        return self.factory(root, WorkExtensions(contributions), manifest=self.manifest)
+
+
+def resolve_work(root: Path) -> WorkResolution:
+    """只解析本地声明，完整组合成功后才交出工作服务工厂。"""
+    manifest = read_project_manifest(root)
+    if not WORK_CAPABILITIES.issubset(manifest.capabilities):
+        raise PluginError("Manifest must declare work and checkpoint capabilities")
+
+    entry = FRAMEWORK_PLUGINS / "work-checkpoint" / "PLUGIN.md"
+    framework_plugin = read_plugin_entry(entry, "framework")
+    if framework_plugin.name != "work-checkpoint":
+        raise PluginError(f"Unbound framework plugin {framework_plugin.name!r} at {entry}")
+    if set(framework_plugin.provides) != WORK_CAPABILITIES:
+        raise PluginError(f"Framework plugin work-checkpoint must provide work and checkpoint: {entry}")
+
+    plugins = [framework_plugin, *discover_project_plugins(root, manifest)]
+    registry = CapabilityRegistry(plugins)
+    return WorkResolution(
+        manifest=manifest,
+        provider=registry.provider("work"),
+        plugins=registry.plugins,
+        factory=WorkService,
+    )

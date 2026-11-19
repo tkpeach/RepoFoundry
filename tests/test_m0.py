@@ -19,7 +19,7 @@ def test_help_and_schemas():
     assert runner.invoke(app, ["schema", "missing"]).exit_code != 0
 
 
-def test_examples():
+def test_doctor_accepts_example_manifests():
     for name in ("cpp", "python"):
         result = runner.invoke(app, ["doctor", str(ROOT / "examples" / name)])
         assert result.exit_code == 0, result.output
@@ -34,10 +34,13 @@ def test_doctor_failures(tmp_path):
     manifest = folder / "project.yaml"
     manifest.write_text("protocol_version: [broken", encoding="utf-8")
     assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
-    manifest.write_text("protocol_version: '9'\n", encoding="utf-8")
-    assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
-    manifest.write_text((ROOT / "examples/python/.foundation/project.yaml").read_text().replace("[work, checkpoint]", "[work]"), encoding="utf-8")
-    assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code != 0
+    valid = (ROOT / "examples/python/.foundation/project.yaml").read_text()
+    manifest.write_text(valid.replace("protocol_version: '0.1'", "protocol_version: '9'"), encoding="utf-8")
+    version = runner.invoke(app, ["doctor", str(tmp_path)])
+    assert version.exit_code == 1 and "protocol_version" in version.stderr
+    manifest.write_text(valid.replace("[work, checkpoint]", "[work]"), encoding="utf-8")
+    missing = runner.invoke(app, ["doctor", str(tmp_path)])
+    assert missing.exit_code == 1 and "Missing required capabilities: checkpoint" in missing.stderr
 
 
 def test_automated_verification_can_use_external_entry(tmp_path):

@@ -42,13 +42,17 @@ RepoFoundry Context（项目开发上下文）聚焦源码难以直接恢复的�
 
 ## 扩展与报告
 
-插件以 requires / provides / contributes 表示依赖、能力和内部扩展点。候选点为 work.context、work.checkpoint.enrich、work.close.validate、memory.project、context.sources / select / enrich / render；它们是底座内部处理点，不是 Agent Loop Hook。先实现真实功能再抽取稳定接口，第一版不提前实现完整插件框架。
+- 框架插件组织并使能底座的主要 AI Native 能力，接入项目插件提供项目专属流程、指导和资源。Work / Checkpoint 是可更新、可替换的基础框架插件，对其他插件提供底座内部扩展点。
+- 接入项目固定 RepoFoundry 版本并声明自身的开发特征，由底座匹配框架插件。发现范围内的项目插件默认参与组合。匹配依据应可解释，插件来源可追溯，发现、兼容性和组合问题应明确报告。非兼容的契约变更须说明影响并提供升级指引。
+- Agent 按任务读取插件指导。发现或启用插件不会自动执行脚本，启用指导也不会自动创建 Work、写入事件或改变核心关闭门禁。
+
+入口契约、发现和组合规则见 [M4 插件设计](docs/design/m4-plugins.md)。
 
 经验总结、开发时间线、技术复盘和交接报告生成响应式、手机和桌面可用的离线静态 HTML，不依赖 CDN；正文宽度和行距合理，长文目录、标题、代码和表格清晰，支持浅色、深色与打印。明确区分事实、推断、结论与未解决问题，关键结论关联原始证据，并安全转义不可信内容。HTML 是可再生产物，不是原始事实来源。
 
 ## 技术与工程原则
 
-Python、uv、Typer、Pydantic 和 JSON Schema、YAML、标准库 sqlite3、JSONL、pytest、Jinja2 + CSS。插件初期使用明确的 Python Protocol / Registry，真实需要多实现 Hook 时再评估 pluggy。CLI-first，不需要后台服务、Web 应用、前端框架、ORM、复杂调度器或 Cordis。新增依赖须说明必要性和维护成本。
+Python、uv、Typer、Pydantic 和 JSON Schema、YAML、标准库 sqlite3、JSONL、pytest、Jinja2 + CSS。CLI-first，不需要后台服务、Web 应用、前端框架、ORM、复杂调度器或 Cordis。新增依赖须说明必要性和维护成本。
 
 有已知正常版本时，以行为链路为基线，而非只比较代码形式。新增兜底逻辑不得替代或绕过已有主路径，除非目标明确要求改变主路径。
 

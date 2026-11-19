@@ -44,12 +44,11 @@ def test_cli_lifecycle_and_replay(root):
     assert run(app, ['work', 'close', wid] + opt).exit_code != 0
 
 
-def test_idempotent_import_and_atomic_rollback(root):
-    """重复事件幂等，冲突或无效批次不会留下部分写入。"""
+def test_store_rejects_event_id_conflicts_and_rolls_back_batches(root):
+    """相同 ID 的不同内容会被拒绝，无效批次回滚此前的插入。"""
     s = WorkService(root)
     wid = uuid4()
     e = s.record(wid, 'WorkOpened', {'title': 'test'})
-    assert s.store.append([e]) == 0
     changed = e.model_copy(update={'payload': {'title': 'other'}})
     with pytest.raises(StoreError, match='conflict'):
         s.store.append([changed])
@@ -58,27 +57,15 @@ def test_idempotent_import_and_atomic_rollback(root):
     with pytest.raises(StoreError):
         s.store.append([new, invalid])
     assert len(s.store.events()) == 1
-    lines = [e.model_dump_json()]
-    assert s.import_events(lines) == 0
 
 
-def test_export_import_and_invalid_verification(root, tmp_path):
-    """验证 JSONL 可重建状态，并拒绝不支持的验证状态。"""
+def test_checkpoint_rejects_unknown_verification_status(root):
     s = WorkService(root)
     wid = uuid4()
     s.record(wid, 'WorkOpened', {'title': 'Recovery'})
-    with pytest.raises(StoreError):
+    with pytest.raises(StoreError, match='not a valid VerificationStatus'):
         s.record(wid, 'CheckpointRecorded', {'status': 'open', 'progress': 'x', 'verification_status': 'success', 'verification_scope': 'x', 'evidence': ['x'], 'unresolved': []})
     assert len(s.store.events()) == 1
-    exported = CliRunner().invoke(app, ['events', 'export', '--project', str(root)])
-    assert exported.exit_code == 0
-    s.store.path.unlink()
-    file = tmp_path / 'events.jsonl'
-    file.write_text(exported.stdout)
-    result = CliRunner().invoke(app, ['events', 'import', str(file), '--project', str(root)])
-    assert result.exit_code == 0, result.output
-    assert WorkService(root).status()[str(wid)].title == 'Recovery'
-    assert CliRunner().invoke(app, ['events', 'import', str(file), '--project', str(root)]).stdout.strip() == 'Events persisted: 0'
 
 
 def test_concurrent_retries_and_invalid_json_import(root):

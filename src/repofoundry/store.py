@@ -80,8 +80,11 @@ def project(events):
 class EventStore:
     """负责单个事件存储的持久化；event_id 在数据库内唯一。"""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, close_validator=None, committed_observer=None):
         self.path = path
+        self.close_validator = close_validator
+        self.committed_observer = committed_observer
+        self.observer_failures = []
 
     def connect(self):
         """按需创建数据库和事件表；不创建项目 Manifest。"""
@@ -115,6 +118,7 @@ class EventStore:
     def append(self, events: Iterable[DevelopmentEvent]):
         """整批原子追加；同 ID 同内容视为重试，不同内容视为冲突。"""
         events = list(events)
+        self.observer_failures = []
         db = self.connect()
         try:
             # 获取写锁后再检查已有事件和流状态，避免并发写入绕过检查。
@@ -123,6 +127,7 @@ class EventStore:
             self._check_legacy(existing_events + events)
             legacy_column = any(row[1] == "project_id" for row in db.execute("PRAGMA table_info(events)"))
             added = 0
+            committed = []
             for e in events:
                 body = json.dumps(e.model_dump(mode="json", exclude_unset=True), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
                 existing = db.execute("SELECT body FROM events WHERE event_id = ?", (str(e.event_id),)).fetchone()
@@ -137,7 +142,8 @@ class EventStore:
                 if e.event_type == "CheckpointRecorded" and w and w.verification_criteria_event_id:
                     if e.payload.get("criteria_event_id") != str(w.verification_criteria_event_id):
                         raise StoreError("Checkpoint must reference the current verification criteria")
-                if e.event_type == "WorkStatusChanged" and e.payload.get("status") == "closed":
+                is_close = e.event_type == "WorkStatusChanged" and e.payload.get("status") == "closed"
+                if is_close:
                     problems = []
                     reason = e.payload.get("reason")
                     if not isinstance(reason, str) or not reason.strip():
@@ -148,8 +154,10 @@ class EventStore:
                         problems.append("current verification criteria must be recorded as passed")
                     if problems:
                         raise StoreError("Cannot close work: " + "; ".join(problems))
-                # 旧事件仍可重放；新增关闭事件必须经过上述门禁。
+                # 在扩展之前校验事件及状态转换。
                 project(existing_stream + [e])
+                if is_close and self.close_validator:
+                    self.close_validator(w, e)
                 if legacy_column:
                     # 旧表的 NOT NULL 列保留，仅为兼容旧表结构，不参与读取过滤。
                     db.execute("INSERT INTO events(event_id, project_id, body) VALUES (?, ?, ?)",
@@ -157,7 +165,16 @@ class EventStore:
                 else:
                     db.execute("INSERT INTO events(event_id, body) VALUES (?, ?)", (str(e.event_id), body))
                 added += 1
+                committed.append(e)
             db.commit()
+            # 事务已经提交：观察失败只能单独报告，不能伪装为写入失败。
+            if self.committed_observer:
+                for e in committed:
+                    if e.event_type in ("WorkOpened", "VerificationCriteriaSet", "CheckpointRecorded", "WorkStatusChanged"):
+                        try:
+                            self.observer_failures.extend(self.committed_observer(e))
+                        except Exception as exc:
+                            self.observer_failures.append({"source": "observer", "event_id": str(e.event_id), "error": str(exc)})
             return added
         except Exception:
             db.rollback()

@@ -48,6 +48,7 @@ class ProjectManifest(Contract):
     verification: VerificationDescriptor
     recording_policy: str = Field(min_length=1)
     plugins: Dict[str, Any] = Field(default_factory=dict)
+    project_plugins_dir: str = Field(default=".foundation/plugins", min_length=1, pattern=r"\S")
 
 
 class WorkRecord(Contract):

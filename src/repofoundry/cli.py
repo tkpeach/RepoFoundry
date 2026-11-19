@@ -50,20 +50,58 @@ def schema_command(contract: str = typer.Argument(..., help="project, work, or e
 # 子命令按 Work 生命周期和事件交换分组，不表示 Agent Loop。
 work_app = typer.Typer(no_args_is_help=True, help="Record and inspect tracked work.")
 events_app = typer.Typer(no_args_is_help=True, help="Import and export project events as JSONL.")
+plugins_app = typer.Typer(no_args_is_help=True, help="Inspect plugin files and resolve framework capabilities.")
 app.add_typer(work_app, name="work")
 app.add_typer(events_app, name="events")
+app.add_typer(plugins_app, name="plugins")
 
 
 def service(path: Path):
     """根据 --project 创建以接入项目为作用域的服务。"""
-    from repofoundry.work import WorkService
-    return WorkService(path)
+    from repofoundry.framework import resolve_work
+    root = path.resolve()
+    return resolve_work(root).create_service(root)
 
 
 def fail(exc):
     """将命令失败呈现给调用方，并返回非零退出码。"""
     typer.echo(f"Error: {exc}", err=True)
     raise typer.Exit(code=1)
+
+
+def report_observer_failures(s):
+    for failure in s.observer_failures:
+        typer.echo(f"Observer failed after persistence: {failure['source']} · {failure['event_id']} · {failure['error']}", err=True)
+
+
+@plugins_app.command("inspect-project")
+def inspect_project_plugins(path: Path = typer.Option(Path("."), "--project")):
+    """Inspect project plugin entries without applying or executing them."""
+    from repofoundry.plugin_catalog import discover_project_plugins
+    from repofoundry.work import read_project_manifest
+    try:
+        root = path.resolve()
+        plugins = discover_project_plugins(root, read_project_manifest(root))
+        typer.echo(json.dumps({"status": "inspected_not_applied", "scope": "project",
+                               "unverified": ["framework plugins", "capability dependencies", "plugin composition"],
+                               "plugins": [plugin.summary() for plugin in plugins]}, ensure_ascii=False, indent=2))
+    except Exception as exc:
+        fail(exc)
+
+
+@plugins_app.command("resolve-work")
+def resolve_work_plugin(path: Path = typer.Option(Path("."), "--project")):
+    """Explain the Work provider and resolved plugin composition."""
+    from repofoundry.framework import WORK_MATCH_REASON, resolve_work
+    try:
+        resolution = resolve_work(path.resolve())
+        typer.echo(json.dumps({
+            **resolution.provider.summary(),
+            "match_reason": WORK_MATCH_REASON,
+            "plugins": [plugin.summary() for plugin in resolution.plugins],
+        }, ensure_ascii=False, indent=2))
+    except Exception as exc:
+        fail(exc)
 
 
 @work_app.command("open")
@@ -76,6 +114,7 @@ def work_open(title: str, path: Path = typer.Option(Path("."), "--project")):
         wid = uuid4()
         s.record(wid, "WorkOpened", {"title": title})
         typer.echo(f"Work opened and persisted: {wid}")
+        report_observer_failures(s)
     except Exception as exc:
         fail(exc)
 
@@ -105,6 +144,7 @@ def work_checkpoint(work_id: str, progress: str = typer.Option(...), verificatio
         # 用户声明和采集到的 Git 状态均不代表验证工具结果。
         event = s.record(UUID(work_id), "CheckpointRecorded", {"status": "open", "progress": progress, "verification_status": verification, "verification_scope": scope, "evidence": evidence, "unresolved": unresolved})
         typer.echo(f"Checkpoint persisted: {event.event_id}")
+        report_observer_failures(s)
     except Exception as exc:
         fail(exc)
 
@@ -117,6 +157,7 @@ def work_close(work_id: str, reason: str = typer.Option(..., "--reason", help="R
         s = service(path)
         event = s.record(UUID(work_id), "WorkStatusChanged", {"status": "closed", "reason": reason})
         typer.echo(f"Work closed and persisted: {event.event_id}")
+        report_observer_failures(s)
     except Exception as exc:
         fail(exc)
 
@@ -141,6 +182,7 @@ def events_import(file: Path, path: Path = typer.Option(Path("."), "--project"))
         with file.open(encoding="utf-8") as f:
             count = s.import_events(f)
         typer.echo(f"Events persisted: {count}")
+        report_observer_failures(s)
     except Exception as exc:
         fail(exc)
 
@@ -208,8 +250,10 @@ def work_criteria(work_id: str, text: str = typer.Option(..., "--text", help="Wo
     """Record or change work-specific verification criteria."""
     from uuid import UUID
     try:
-        event = service(path).record(UUID(work_id), "VerificationCriteriaSet", {"criteria": text, "reason": reason})
+        s = service(path)
+        event = s.record(UUID(work_id), "VerificationCriteriaSet", {"criteria": text, "reason": reason})
         typer.echo(f"Verification criteria persisted: {event.event_id}")
+        report_observer_failures(s)
     except Exception as exc:
         fail(exc)
 

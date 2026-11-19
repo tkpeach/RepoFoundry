@@ -4,9 +4,9 @@
 
 ## 结构与数据边界
 
-RepoFoundry 采用 CLI-first：优先通过 CLI 提供可脚本化的能力，并通过接入项目的文件提供 Agent 可发现的使用入口。核心能力应与 CLI 表现层分离；其他接口按实际需求引入。底座按接入项目根目录解析 `.foundation/project.yaml`，未来通过接入项目配置和能力注册定位能力，经能力管线处理内部扩展点。接入项目保有自己的源码、工具和数据；事件记录与 Git 和验证工具各自的事实来源独立。Manifest 路径相对接入项目根目录；接入项目根目录由 `.foundation/project.yaml` 的父目录的父目录确定。M0 示例仅展示契约，不是已完成接入的完整项目。
+RepoFoundry 采用 CLI-first：优先通过 CLI 提供可脚本化的能力，并通过接入项目的文件提供 Agent 可发现的使用入口。核心能力与 CLI 表现层分离。底座从接入项目根目录读取 `.foundation/project.yaml`，Work 服务由 [M4 能力注册](#m4-插件与能力) 解析。接入项目保有源码、工具和数据，事件记录与 Git 和验证工具各自的事实来源独立。Manifest 中的相对路径以接入项目根目录为基准。M0 示例展示接入契约。
 
-`src/repofoundry/models.py` 定义契约；`work.py` 提供不依赖 CLI 的 Work 服务；`store.py` 实现 SQLite 事件存储和重放；`cli.py` 提供命令入口。`examples/` 是配置样本；`tests/` 包含行为和失败场景。`context.py` 重建上下文，`git_evidence.py` 提供可选 Git 状态采集，`history.py` 只读查询事件，`reports.py` 和内置模板生成历史报告；尚未实现插件运行时。
+`src/repofoundry/models.py` 定义契约；`work.py` 提供不依赖 CLI 的 Work 服务；`store.py` 实现 SQLite 事件存储和重放；`cli.py` 提供命令入口。`examples/` 是配置样本；`tests/` 包含行为和失败场景。`context.py` 重建上下文，`git_evidence.py` 提供可选 Git 状态采集，`history.py` 只读查询事件，`reports.py` 和内置模板生成历史报告；`work_extensions.py` 定义 Work 内部扩展点。插件实现范围见下文 M4。
 
 ## M1 事件和 Work 设计
 
@@ -45,3 +45,12 @@ Typer 提供 CLI；Pydantic 提供验证与 Schema；PyYAML 用于读取 YAML；
 RepoFoundry 是 helper；接入项目自行决定事件库、日志和证据文件的位置、权限及备份。底座不建立中央存储，也不默认复制外部证据。目前 `work evidence --text` 的完整文本和 `--capture-git` 输出会写入事件库，并随 JSONL 导出；底座尚未提供脱敏、加密或权限管理。
 
 Git 状态和验证结果是不同证据，同一 Checkpoint 可同时引用两者，但这本身只是记录者提供的关联，不证明验证是在该 Git 状态下执行。只有明确证据才能支持验证与特定提交或工作树状态的关联，不能仅凭时间推断。证据格式、脱敏、权限及验证工具集成在出现真实需求后再设计。
+
+## M4 插件与能力
+
+CLI 通过 `framework.resolve_work` 读取 Manifest 和适用的插件入口。入口解析器校验单文件结构及字段，Capability Registry 校验跨插件依赖与冲突。组合成功后，CLI 调用内置提供者绑定的 WorkService 工厂，将已验证的 `work.checkpoint.annotate` 规则转换为 `WorkContribution` 内部回调。入口契约见 [M4 插件设计](docs/design/m4-plugins.md#统一入口契约)，失败时的诊断命令见 [使用说明](docs/guides/m4-plugins.md)。
+
+- 检查点建议由调用方主动请求，附来源且不自动写入。Context 补充按来源展示。
+- Checkpoint 写前回调读取 Work 与候选负载的副本，按注册顺序返回带来源的备注。备注随新事件写入 `checkpoint_annotations`。写前回调失败时报告来源，整条 Checkpoint 不追加。事务内仍校验 Work 状态与验证条件引用。导入保留原有备注，重放仅解释记录。
+- 写入新关闭事件时，核心门禁先检查关闭理由、当前验证条件及其通过记录。之后运行已注入的关闭校验。校验若拒绝，关闭事件不落库，批量导入时则整批回滚。校验持有写锁，应快速且避免副作用。
+- 打开 Work、修改条件、记录检查点和关闭的观察在提交后按注册顺序执行。某个观察失败后继续执行其余观察，CLI 单独报告失败，进程中断可能遗漏通知。历史重放和幂等重试不执行回调。
