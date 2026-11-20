@@ -60,7 +60,7 @@ uv run repofoundry work resume WORK_ID --project PATH
 uv run repofoundry work handoff WORK_ID --project PATH
 ```
 
-`context` 默认展示未关闭 Work 的最近记录及历史记录数量；使用 `--history` 显示历史失败和附加证据。这里指项目开发上下文，而非模型或 Harness 的会话上下文。Agent 主动读取后，输出可作为工具结果进入当前会话。`resume` 恢复指定未关闭 Work 的记录；`handoff` 生成指定 Work（包括已关闭项）的 JSON 交接快照，两者也可使用 `--history` 查看该 Work 的历史。记录不自动证明当前工作树或验证状态。检查点可增加 `--capture-git` 采集 Git 状态作为证据；也可继续使用 `--evidence` 提供其他证据。详见 [M2 观察与交互点](docs/guides/m2-interactions.md)。
+`context` 默认展示未关闭 Work 的最近记录及历史记录数量；使用 `--history` 显示历史失败和附加证据。这里指项目开发上下文，而非模型或 Harness 的会话上下文。Agent 主动读取后，输出可作为工具结果进入当前会话。`resume` 恢复指定未关闭 Work 的记录；`work handoff` 输出指定 Work（包括已关闭项）的 JSON 交接证据，两者也可使用 `--history` 查看该 Work 的历史。记录不自动证明当前工作树或验证状态。检查点可增加 `--capture-git` 采集 Git 状态作为证据；也可继续使用 `--evidence` 提供其他证据。详见 [M2 观察与交互点](docs/guides/m2-interactions.md)。
 
 ## M3 历史查询和报告
 
@@ -68,9 +68,10 @@ uv run repofoundry work handoff WORK_ID --project PATH
 uv run repofoundry history --project PATH --work WORK_ID --type CheckpointRecorded
 uv run repofoundry report timeline --project PATH --output timeline.html
 uv run repofoundry report review --project PATH --work WORK_ID --output review.html
+uv run repofoundry report handoff --project PATH --work WORK_ID --output handoff.html
 ```
 
-查询和报告只读已有事件库；报告为离线 HTML，默认不覆盖已有文件。报告展示历史记录并链接原始事件，不自动生成根因或证明记录真实。输入、筛选及限制见 [M3 使用说明](docs/guides/m3-interactions.md)。
+查询和报告只读已有事件库，离线 HTML 报告不会覆盖已有文件。时间线和复盘展示历史记录。交接报告展示 Work 状态和最近 Checkpoint，可用 `--history` 展示历史事件。JSON 证据可通过 `work handoff` 独立读取，或用 `report handoff --embed-json` 附入报告。输入、筛选及限制见 [M3 使用说明](docs/guides/m3-interactions.md)。
 
 ## M4 插件
 

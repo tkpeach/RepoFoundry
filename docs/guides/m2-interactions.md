@@ -19,7 +19,8 @@
 | `repofoundry context --project PATH` | 查找未关闭 Work 的最近记录。 | `works` 列出未关闭工作及最近检查点；`history_available` 给出整个事件库的历史失败和附加记录数量。 |
 | `repofoundry context --history --project PATH` | 查询事件库中的历史失败和附加记录。 | `history` 包含全部相关历史事件，包括已关闭工作；不自动判断历史决策是否仍有效。 |
 | `repofoundry work resume WORK_ID --project PATH` | 查看指定未关闭工作的恢复上下文。 | 返回该工作最近记录和该工作的历史数量；不存在、ID 无效或工作已关闭时返回非零。可加 `--history` 获取该工作历史。 |
-| `repofoundry work handoff WORK_ID --project PATH` | 生成指定工作交接快照，允许工作已关闭。 | JSON 结构与恢复上下文相同；不写事件、不关闭工作。可由调用方自行重定向到文件。 |
+| `repofoundry report handoff --project PATH --work WORK_ID --output handoff.html` | 生成离线 HTML 交接报告，支持已关闭工作。 | 展示当前状态和最近 Checkpoint。可用 `--history` 展示历史事件，或用 `--embed-json` 附上 JSON 快照。 |
+| `repofoundry work handoff WORK_ID --project PATH` | 单独读取交接证据。 | 向标准输出写入 JSON，可加 `--history`。 |
 | `repofoundry work evidence WORK_ID --text "Decision: keep SQLite" --kind human-judgment --project PATH` | 向未关闭工作附加决策、约束、失败说明或其他证据。`--text` 必填；`--kind` 可为 `fact`、`human-judgment`（默认）、`agent-inference`。 | 成功后输出持久化的事件 ID；标签表示记录者的分类，不是系统对真实性的证明。 |
 | `work checkpoint ... --capture-git` | 在既有检查点参数之外显式采集 `git status --short --branch`；可与重复的 `--evidence` 一起使用，也可作为唯一证据。 | Git 采集成功后与其余输入一起写入检查点；非 Git 仓库或命令失败时返回非零且不写入检查点。 |
 
@@ -27,6 +28,8 @@
 
 数据库中当前工作视图和历史经验逻辑分开，仍可通过事件关联追溯；如果以后将这些记录持久化为文档，应分别放在不同文档。当前工作投影是最近的记录，不保证与实时源码或验证工具的结果一致。
 
-检查点成功信息表示数据库提交完成；Git 内容反映采集时刻，提交后工作树可能变化。系统不执行验证命令，也不在重放时执行历史命令；用户应以 Git 和对应验证工具为准。`resume` 和 `handoff` 均为读取和生成视图，不建立 Agent Session，也不恢复进程。
+检查点成功信息表示数据库提交完成；Git 内容反映采集时刻，提交后工作树可能变化。系统不执行验证命令，也不在重放时执行历史命令；用户应以 Git 和对应验证工具为准。`work resume` 和交接命令均从已保存的记录生成视图。
 
-接入项目自行管理事件库和证据文件的位置、访问权限与备份。`work evidence --text` 的完整内容及采集的 Git 状态会持久化到事件库并随 JSONL 导出；当前没有自动脱敏、加密或权限管理。Git 与验证证据可放在同一 Checkpoint，但除非有明确证据，不能据此认定验证是在该 Git 状态下运行。
+使用 `--embed-json` 后，在 HTML 中展开「交接证据 JSON」即可查看快照。可用 `repofoundry history --project PATH --event EVENT_ID` 在来源项目查询原始事件。
+
+接入项目自行管理事件库和证据文件的位置与访问权限。`work evidence --text` 的完整内容及采集的 Git 状态会持久化到事件库并随 JSONL 导出；当前没有自动脱敏、加密或权限管理。Git 与验证证据可放在同一 Checkpoint，但除非有明确证据，不能据此认定验证是在该 Git 状态下运行。

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ work.title }} · RepoFoundry 交接报告</title>
+<style>
+{% include "report.css" %}
+</style>
+</head>
+<body><div class="wrap">
+<header>
+<h1>{{ work.title }}</h1>
+<p class="meta">交接报告 · Work {{ work.work_id }} · {{ work.status }}</p>
+<p class="muted">依据已保存的工作记录生成。接手时请核对当前工作树及验证结果。</p>
+</header>
+<main>
+<section id="status">
+<h2>工作状态</h2>
+{% if work.close_reason %}<p>关闭理由</p><pre>{{ work.close_reason }}</pre>{% endif %}
+<p>当前验证状态 <code>{{ work.verification_status }}</code></p>
+{% if work.verification_criteria %}
+<p>验证条件 · <code>{{ work.verification_criteria_event_id }}</code></p>
+<pre>{{ work.verification_criteria }}</pre>
+{% endif %}
+</section>
+<section id="checkpoint">
+<h2>最近 Checkpoint</h2>
+{% if checkpoint %}
+<p class="meta">{{ checkpoint.occurred_at }} · {{ checkpoint.source }} · {{ checkpoint.assertion_kind }}</p>
+<p class="meta">事件 ID · <code>{{ checkpoint.event_id }}</code></p>
+<p>记录时的验证状态 <code>{{ checkpoint.payload.verification_status }}</code></p>
+<p>验证范围</p><pre>{{ checkpoint.payload.verification_scope }}</pre>
+<p>进度</p>
+<pre>{{ checkpoint.payload.progress }}</pre>
+{% if checkpoint.payload.checkpoint_annotations %}
+<h3>插件备注</h3>
+<ul>{% for annotation in checkpoint.payload.checkpoint_annotations %}
+<li>{{ annotation.source }} · {{ annotation.text }}</li>
+{% endfor %}</ul>
+{% endif %}
+{% else %}<p>尚未记录 Checkpoint。</p>{% endif %}
+{% if work.unresolved %}
+<h3>未解决事项</h3>
+<ul>{% for item in work.unresolved %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}
+{% if checkpoint and checkpoint.payload.evidence %}
+<h3>证据引用</h3>
+<ul>{% for item in checkpoint.payload.evidence %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}
+</section>
+<section id="evidence">
+<h2>历史记录与证据</h2>
+<p>失败检查点 {{ snapshot.history_available.failed_checkpoints }} · 附加证据 {{ snapshot.history_available.attached_evidence }} · 验证条件更新 {{ snapshot.history_available.criteria_changes }}</p>
+{% if snapshot.history_included %}
+{% for category, title, field in [
+    ("failed_checkpoints", "失败检查点", "progress"),
+    ("attached_evidence", "附加证据", "evidence"),
+    ("criteria_changes", "验证条件更新", "criteria"),
+] %}
+{% if snapshot.history[category] %}
+<h3>{{ title }}</h3>
+{% for event in snapshot.history[category] %}
+<article class="card">
+<p class="meta">{{ event.occurred_at }} · {{ event.source }} · {{ event.assertion_kind }}</p>
+<p class="meta">事件 ID · <code>{{ event.event_id }}</code></p>
+<pre>{{ event.payload[field] }}</pre>
+</article>
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% elif snapshot.history_guidance %}
+<p>历史超过输出预算。可按 Work 分批查询历史，或按事件 ID 读取完整记录。</p>
+{% else %}
+<p>可用 <code>--history</code> 生成带历史事件的报告。</p>
+{% endif %}
+{% if embed_json %}<details>
+<summary>交接证据 JSON</summary>
+<pre id="handoff-evidence"><code>{{ snapshot | tojson(indent=2) }}</code></pre>
+</details>{% endif %}
+</section>
+</main>
+</div></body></html>

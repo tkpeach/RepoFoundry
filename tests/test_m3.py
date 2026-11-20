@@ -1,5 +1,6 @@
 """验证 M3 查询、离线报告、证据链接与失败场景。"""
 import json
+from html import unescape
 from html.parser import HTMLParser
 from uuid import uuid4
 
@@ -87,6 +88,68 @@ def test_reports_escape_evidence_link_and_preserve_files(root, tmp_path):
     assert not (tmp_path / 'missing.html').exists()
 
 
+def test_handoff_renders_work_and_optionally_embeds_the_cli_evidence(root, tmp_path):
+    service = WorkService(root)
+    work = uuid4()
+    service.record(work, 'WorkOpened', {'title': '<script>alert(1)</script>'})
+    service.record(work, 'VerificationCriteriaSet', {'criteria': 'Run test', 'reason': 'Define passing'})
+    checkpoint = service.record(work, 'CheckpointRecorded', {
+        'status': 'open', 'progress': 'Ready <review>', 'verification_status': 'passed',
+        'verification_scope': 'tests', 'evidence': ['log <unsafe>'], 'unresolved': ['Follow up'],
+    })
+    attached = service.record(work, 'EvidenceAttached', {'evidence': 'Decision <recorded>'})
+    service.record(work, 'WorkStatusChanged', {'status': 'closed', 'reason': 'Verified'})
+    other = uuid4()
+    service.record(other, 'WorkOpened', {'title': 'Unrelated work'})
+    database = root / '.foundation/events.sqlite3'
+    original = database.read_bytes()
+    output = tmp_path / 'handoff.html'
+    args = ('report', 'handoff', '--work', str(work), '--output', str(output), '--history')
+    result = invoke(root, *args)
+    assert result.exit_code == 0, result.output
+    html = output.read_text(encoding='utf-8')
+    parsed = Links()
+    parsed.feed(html)
+    assert not parsed.external_assets
+    assert '&lt;script&gt;' in html and 'Ready &lt;review&gt;' in html
+    assert 'Verified' in html and str(checkpoint.event_id) in html
+    assert 'Unrelated work' not in html
+    assert 'Decision &lt;recorded&gt;' in html and str(attached.event_id) in html
+    assert 'handoff-evidence' not in parsed.ids
+
+    expected = invoke(root, 'work', 'handoff', str(work), '--history')
+    assert expected.exit_code == 0, expected.output
+    with_json = tmp_path / 'handoff-with-json.html'
+    result = invoke(root, 'report', 'handoff', '--work', str(work), '--output', str(with_json),
+                    '--history', '--embed-json')
+    assert result.exit_code == 0, result.output
+    html_with_json = with_json.read_text(encoding='utf-8')
+    evidence = html_with_json.split('<pre id="handoff-evidence"><code>', 1)[1].split('</code></pre>', 1)[0]
+    snapshot = json.loads(unescape(evidence))
+    assert snapshot == json.loads(expected.stdout)
+    assert snapshot['history']['attached_evidence'][0]['event_id'] == str(attached.event_id)
+    assert invoke(root, *args).exit_code != 0
+    assert output.read_text(encoding='utf-8') == html
+    assert database.read_bytes() == original
+
+
+def test_handoff_requires_existing_work_and_can_report_before_checkpoint(root, tmp_path):
+    work = uuid4()
+    output = tmp_path / 'handoff.html'
+    args = ('report', 'handoff', '--work', str(work), '--output', str(output))
+    assert invoke(root, *args).exit_code != 0
+    assert not output.exists() and not (root / '.foundation/events.sqlite3').exists()
+    service = WorkService(root)
+    service.record(uuid4(), 'WorkOpened', {'title': 'Other work'})
+    missing = invoke(root, *args)
+    assert missing.exit_code != 0 and 'Work does not exist' in missing.output
+    assert not output.exists()
+    service.record(work, 'WorkOpened', {'title': 'New work'})
+    result = invoke(root, *args)
+    assert result.exit_code == 0, result.output
+    assert '尚未记录 Checkpoint' in output.read_text(encoding='utf-8')
+
+
 def test_empty_event_store_report(root, tmp_path):
     service = WorkService(root)
     db = service.store.connect()
@@ -114,6 +177,9 @@ def test_history_batches_and_report_scope(root, tmp_path):
     output = tmp_path / 'large.html'
     assert invoke(root, 'report', 'review', '--output', str(output), '--work', str(work)).exit_code != 0
     assert not output.exists()
+    handoff = invoke(root, 'report', 'handoff', '--output', str(output), '--work', str(work), '--history')
+    assert handoff.exit_code == 0, handoff.output
+    assert '历史超过输出预算' in output.read_text(encoding='utf-8')
 
 
 def test_oversized_event_can_be_read_explicitly(root, tmp_path):

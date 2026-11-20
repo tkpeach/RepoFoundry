@@ -63,4 +63,4 @@ repofoundry work checkpoint WORK_ID --project PATH --progress "Implementation co
 
 ## 失败和其他边界
 
-`--help` 可用于根命令或各子命令。命令失败时以非零退出码和错误信息通知调用者；不要把失败输出当作持久化确认。调用者应自行保存备份和真实验证证据。M2 的 resume 和 handoff 见 [M2 交互说明](m2-interactions.md)；当前不支持自动验证、插件运行时或报告生成。
+`--help` 可用于根命令或各子命令。命令失败时以非零退出码和错误信息通知调用者；不要把失败输出当作持久化确认。跨会话续接和交接见 [M2 交互说明](m2-interactions.md)。

@@ -75,10 +75,12 @@ class WorkService:
             raise StoreError("Work is closed")
         return self.extensions.suggestions(current, payload)
 
-    def context(self, work_id=None, require_open=False, include_history=False):
+    def context(self, work_id=None, require_open=False, include_history=False, *, read_only=False):
         """从单次事件读取重建状态和上下文，保持同一个视图。"""
         from repofoundry.context import build_context
-        return self.extensions.context(build_context(self.store.events(), work_id, require_open, include_history))
+        from repofoundry.history import read_events
+        events = read_events(self.store) if read_only else self.store.events()
+        return self.extensions.context(build_context(events, work_id, require_open, include_history))
 
     def import_events(self, lines):
         """先解析并检查所有输入，再交给存储层进行原子追加。"""

@@ -13,6 +13,13 @@ def report_environment():
                        autoescape=select_autoescape(["html", "xml"]))
 
 
+def render_handoff(snapshot, *, embed_json=False):
+    entry = snapshot["works"][0]
+    return report_environment().get_template("handoff.html").render(
+        snapshot=snapshot, work=entry["work"], checkpoint=entry["last_checkpoint"],
+        embed_json=embed_json)
+
+
 def render_report(events, kind, work_id=None):
     if kind not in {"timeline", "review"}:
         raise ValueError("Report kind must be timeline or review")

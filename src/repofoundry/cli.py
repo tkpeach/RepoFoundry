@@ -252,7 +252,7 @@ def work_resume(work_id: str, path: Path = typer.Option(Path("."), "--project"),
 
 @work_app.command("handoff")
 def work_handoff(work_id: str, path: Path = typer.Option(Path("."), "--project"), history: bool = typer.Option(False, "--history", help="Include this work item's history.")):
-    """Generate a handoff snapshot from recorded work events."""
+    """Print the evidence snapshot for a work handoff as JSON."""
     try:
         typer.echo(json.dumps(service(path).context(work_id, include_history=history), ensure_ascii=False, indent=2))
     except Exception as exc:
@@ -312,6 +312,12 @@ report_app = typer.Typer(no_args_is_help=True, help="Generate offline HTML repor
 app.add_typer(report_app, name="report")
 
 
+def write_report(output: Path, html: str):
+    with output.open("x", encoding="utf-8") as stream:
+        stream.write(html)
+    typer.echo(f"Report generated: {output}")
+
+
 def generate_report(kind: str, output: Path, path: Path, work_id: Optional[str]):
     """先完成只读查询和渲染，再以独占方式创建报告，保护已有文件。"""
     from repofoundry.history import page, query, read_events
@@ -321,10 +327,7 @@ def generate_report(kind: str, output: Path, path: Path, work_id: Optional[str])
         bounded = page(events)
         if bounded["remaining"] or any("omitted" in row for row in bounded["events"]):
             raise ValueError("Report exceeds the readable scope; use history batches to inspect events, narrow with --work, or inspect oversized events with history --event")
-        html = render_report(events, kind, work_id=work_id)
-        with output.open("x", encoding="utf-8") as f:
-            f.write(html)
-        typer.echo(f"Report generated: {output}")
+        write_report(output, render_report(events, kind, work_id=work_id))
     except Exception as exc:
         fail(exc)
 
@@ -339,6 +342,23 @@ def report_timeline(output: Path = typer.Option(..., "--output"), path: Path = t
 def report_review(output: Path = typer.Option(..., "--output"), path: Path = typer.Option(Path("."), "--project"), work_id: Optional[str] = typer.Option(None, "--work")):
     """Generate an evidence-linked technical review."""
     generate_report("review", output, path, work_id)
+
+
+@report_app.command("handoff")
+def report_handoff(
+    output: Path = typer.Option(..., "--output"),
+    work_id: str = typer.Option(..., "--work"),
+    path: Path = typer.Option(Path("."), "--project"),
+    history: bool = typer.Option(False, "--history", help="Include this work item's history."),
+    embed_json: bool = typer.Option(False, "--embed-json", help="Attach the JSON evidence snapshot to the report."),
+):
+    """Generate an offline work handoff, with optional JSON evidence."""
+    from repofoundry.reports import render_handoff
+    try:
+        snapshot = service(path).context(work_id, include_history=history, read_only=True)
+        write_report(output, render_handoff(snapshot, embed_json=embed_json))
+    except Exception as exc:
+        fail(exc)
 
 
 @experience_app.command("export")
@@ -372,9 +392,6 @@ def report_experience(file: Path, output: Path = typer.Option(..., "--output")):
     from repofoundry.experience import Experience, render_experience
     try:
         experience = Experience.model_validate_json(file.read_bytes())
-        html = render_experience(experience)
-        with output.open("x", encoding="utf-8") as stream:
-            stream.write(html)
-        typer.echo(f"Report generated: {output}")
+        write_report(output, render_experience(experience))
     except Exception as exc:
         fail(exc)
