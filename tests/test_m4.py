@@ -170,7 +170,7 @@ def test_cli_reports_observer_failure_and_continues_after_commit(root, monkeypat
             WorkContribution('second', observe_committed=second),
         ]), manifest=manifest)
 
-    monkeypatch.setattr(framework, 'WorkService', create_service)
+    monkeypatch.setattr(framework, 'WORK_PROVIDER', framework.WorkProviderBinding('work-checkpoint', create_service))
     result = CliRunner().invoke(app, ['work', 'open', 'Review', '--project', str(root)])
     assert result.exit_code == 0 and 'Work opened and persisted:' in result.stdout
     assert 'Observer failed after persistence: first' in result.stderr

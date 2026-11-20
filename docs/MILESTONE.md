@@ -1,6 +1,6 @@
 # 里程碑状态
 
-**M4 已完成，用户已决定进入 M5。** 路线图和长期需求见 [PROJECT_BRIEF.md](../PROJECT_BRIEF.md)，架构见 [ARCHITECTURE.md](../ARCHITECTURE.md)。
+**M5 已完成阶段验收，待用户审查。** 路线图和长期需求见 [PROJECT_BRIEF.md](../PROJECT_BRIEF.md)，架构见 [ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 ## M0：初始化与核心契约
 
@@ -43,9 +43,9 @@
 
 ## 验证与工作区
 
-最近一次在现有 Python 3.11 环境运行 `uv --no-cache run --locked --offline --no-sync pytest -q`，**61 passed**。离线构建成功，阶段验收和入口校验修复复验均使用解包后的 wheel。其他受支持的 Python 版本尚未验证。
+最近一次在 RepoFoundry 的 Python 3.11 环境运行 `uv --no-cache run --locked --offline --no-sync pytest -q`，**62 passed**。M5 离线构建并安装 wheel，两个项目的原有检查器按各自环境执行。其他 RepoFoundry 支持的 Python 版本尚未验证。
 
-M2 基线提交为 `749403a`；M3 基线提交为 `b27e8b4`。历史查询现支持有界输出，超长事件可按 ID 完整读取；Agent 按问题判断相关性。当前阈值为 50 条及约 32 KiB 事件内容预算，仍待读者审查实际体验。此文件中的阶段检查点是 RepoFoundry 自身的文档记录，不是接入项目的 Work Checkpoint。
+M2 基线提交为 `749403a`，M3 为 `b27e8b4`，M4 为 `186fa1e`。历史查询支持有界输出，当前阈值为 50 条及约 32 KiB 事件内容预算，超长事件可按 ID 完整读取。
 
 ## M4：插件、能力注册与固定扩展点
 
@@ -58,3 +58,7 @@ M2 基线提交为 `749403a`；M3 基线提交为 `b27e8b4`。历史查询现支
 - **失败与恢复验收通过。** 分别验证契约版本不兼容、缺失依赖、重复能力提供者、循环依赖和不支持的扩展点。组合、Work 写入和历史查询报错，已有 SQLite 文件字节一致，恢复有效配置后历史查询恢复。自动化测试另覆盖入口缺失、重复插件名、关闭前校验回滚及提交后观察失败。
 - **审查修复复验通过。** 多行 YAML 中缩进的分隔线保留为文本，后续依赖仍参与组合。Manifest 和 Schema 一致拒绝显式空目录值，单文件内重复或空白的能力名在入口检查时报错。最新 wheel 读取同一 M3 SQLite 副本，状态、历史、Handoff、JSONL 和同范围的两类报告输出一致。
 - **审查边界。** 组合失败会阻止共用 Work 服务的历史和报告命令，配置及入口检查仍可用于诊断。自然语言指导冲突、更多框架匹配和项目扩展仍待具体用例。两个真实项目的接入、升级与 Work 插件替换验证由 M5 承接。
+
+## M5：真实项目接入、兼容升级与替换
+
+**状态：已通过阶段验收，待用户审查。** 在 `learning-notes` 和 `llm-pitfall-lab` 的隔离副本中验证了接入、兼容升级、Work 提供者替换和回滚。验证覆盖既有记录的保留以及失败时拒绝写入。项目基线、检查命令和步骤见 [M5 测试记录](../tests/m5/README.md)，实现取舍见 [ADR 0006](adr/0006-work-provider-binding.md)。进入 M6 由用户决定。

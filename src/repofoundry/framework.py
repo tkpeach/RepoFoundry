@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Callable, Tuple
+from typing import Protocol, Tuple
 
 from repofoundry.models import ProjectManifest
 from repofoundry.plugin_catalog import PluginEntry, discover_project_plugins, read_plugin_entry
@@ -15,6 +15,21 @@ FRAMEWORK_PLUGINS = Path(__file__).parent / "framework_plugins"
 WORK_MATCH_REASON = "The project manifest declares work and checkpoint."
 
 
+class WorkServiceFactory(Protocol):
+    def __call__(self, root: Path, extensions: WorkExtensions, /, *, manifest: ProjectManifest) -> WorkService: ...
+
+
+@dataclass(frozen=True)
+class WorkProviderBinding:
+    """框架随版本发布的入口标识及受信任工厂。"""
+
+    name: str
+    factory: WorkServiceFactory
+
+
+WORK_PROVIDER = WorkProviderBinding("work-checkpoint", WorkService)
+
+
 def checkpoint_notes(rules, _work, payload):
     return [rule.text for rule in rules if rule.verification_status == payload.get("verification_status")]
 
@@ -24,7 +39,7 @@ class WorkResolution:
     manifest: ProjectManifest
     provider: PluginEntry
     plugins: Tuple[PluginEntry, ...]
-    factory: Callable[..., WorkService]
+    factory: WorkServiceFactory
 
     def create_service(self, root: Path) -> WorkService:
         contributions = [
@@ -40,12 +55,13 @@ def resolve_work(root: Path) -> WorkResolution:
     if not WORK_CAPABILITIES.issubset(manifest.capabilities):
         raise PluginError("Manifest must declare work and checkpoint capabilities")
 
-    entry = FRAMEWORK_PLUGINS / "work-checkpoint" / "PLUGIN.md"
+    binding = WORK_PROVIDER
+    entry = FRAMEWORK_PLUGINS / binding.name / "PLUGIN.md"
     framework_plugin = read_plugin_entry(entry, "framework")
-    if framework_plugin.name != "work-checkpoint":
+    if framework_plugin.name != binding.name:
         raise PluginError(f"Unbound framework plugin {framework_plugin.name!r} at {entry}")
     if set(framework_plugin.provides) != WORK_CAPABILITIES:
-        raise PluginError(f"Framework plugin work-checkpoint must provide work and checkpoint: {entry}")
+        raise PluginError(f"Framework plugin {binding.name} must provide work and checkpoint: {entry}")
 
     plugins = [framework_plugin, *discover_project_plugins(root, manifest)]
     registry = CapabilityRegistry(plugins)
@@ -53,5 +69,5 @@ def resolve_work(root: Path) -> WorkResolution:
         manifest=manifest,
         provider=registry.provider("work"),
         plugins=registry.plugins,
-        factory=WorkService,
+        factory=binding.factory,
     )

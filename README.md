@@ -1,6 +1,6 @@
 # RepoFoundry
 
-面向仓库、独立于 Agent Harness 的 AI 辅助开发基础设施。当前为 M4 插件与能力注册阶段，术语和长期需求见 [PROJECT_BRIEF.md](PROJECT_BRIEF.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，进度见 [docs/MILESTONE.md](docs/MILESTONE.md)。
+面向仓库、独立于 Agent Harness 的 AI 辅助开发基础设施。当前为 M5 接入与兼容性验证阶段，术语和长期需求见 [PROJECT_BRIEF.md](PROJECT_BRIEF.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，进度见 [docs/MILESTONE.md](docs/MILESTONE.md)。
 
 ## 目录与归属
 
@@ -75,3 +75,7 @@ uv run repofoundry report review --project PATH --work WORK_ID --output review.h
 ## M4 插件
 
 当前 CLI 支持项目插件入口的只读检查和内置 Work / Checkpoint 提供者解析。用法见 [插件检查](docs/guides/m4-plugins.md)，插件设计见 [ADR 0005](docs/adr/0005-plugin-runtime.md)。
+
+## M5 接入与升级
+
+[M5 验收记录](docs/MILESTONE.md#m5真实项目接入兼容升级与替换) 记录两个真实项目在隔离副本中的接入、兼容升级与 Work 提供者替换验证。
