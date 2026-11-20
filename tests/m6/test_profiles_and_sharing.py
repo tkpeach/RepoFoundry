@@ -41,10 +41,13 @@ def test_profile_resolution_preserves_the_default_work_provider(tmp_path, profil
     resolved = plugin_summaries(root)
     assert resolved["name"] == "work-checkpoint"
     assert resolved.get("profiles", []) == list(profiles)
-    assert [item["name"] for item in resolved["plugins"]] == [
+    profile_plugins = [item for item in resolved["plugins"] if item["name"].startswith("profile-")]
+    assert [resolved["plugins"][0]["name"], *[item["name"] for item in profile_plugins]] == [
         "work-checkpoint", *[f"profile-{profile}" for profile in profiles],
     ]
-    for item, profile in zip(resolved["plugins"][1:], profiles):
+    if "learning" not in profiles:
+        assert resolved["plugins"] == [resolved["plugins"][0], *profile_plugins]
+    for item, profile in zip(profile_plugins, profiles):
         assert item["matched_profiles"] == [profile]
         assert item["provides"] == [f"{profile}-guidance"]
     assert not (root / ".foundation/events.sqlite3").exists()

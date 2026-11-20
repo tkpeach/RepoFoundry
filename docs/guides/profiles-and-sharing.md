@@ -10,7 +10,7 @@ profiles: [learning, delivery]
 
 | Profile | 框架能力 | 指导重点 |
 | --- | --- | --- |
-| `learning` | `learning-guidance` | 材料、实际观察、可复用结论及待查问题 |
+| `learning` | `learning-guidance` 及配套学习插件 | 参与方式、独立推理、证据、复现、对照与知识整理 |
 | `delivery` | `delivery-guidance` | 验证条件、证据、交接及未解决风险 |
 | `experimental` | `experimental-guidance` | 假设、对照条件、负结果及结论适用范围 |
 

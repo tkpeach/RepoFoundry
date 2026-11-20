@@ -1,11 +1,13 @@
 # 学习专题接入
 
-[学习专题示例](../../examples/learning-topic/) 可以复制到新的学习仓库。示例使用 Learning Profile，默认发现两个项目插件。其他两个可选插件放在 `optional-plugins/`，选择后再复制到项目的 `.foundation/plugins/`。
+在项目 Manifest 中设置 `profiles: [learning]`。RepoFoundry 会从已安装版本发现下列方法。项目在自己的 `AGENTS.md` 指向学习目标、当前任务和笔记索引即可。完整配置见[学习专题示例](../../examples/learning-topic/)。
 
 ## 插件与观察点
 
 | 插件 | 适用场景 | 在哪里观察 | 写入或修改 |
 | --- | --- | --- | --- |
+| `learning-participation` | 根据学习目标选择人和 Agent 的分工。 | 开始任务时，逐项判断哪些工作需要人独立完成。 | 提供 L0/L1/L2、题量与评分参考。 |
+| `learning-checkpoint` | 需要独立解释、预测、正确性判断或调试迁移。 | 出题、作答、评价与续接前。 | 从安装包读取模板，项目保存待答题、回答和评价。Work 可引用题目路径。 |
 | `verification-evidence` | 需要交接或复验的学习专题。也可和工程插件组合。 | 写入 Checkpoint 前核对实际范围、出处和未决问题。接手时按需读取。 | 记录者填写核心字段，失败时现有扩展点追加带来源的提示。 |
 | `learning-synthesis` | 维护专题笔记，结论已足以独立解释。 | 整理前查项目的索引，核对已有章节、证据和适用边界。 | Agent 在授权范围更新笔记和索引。 |
 | `minimal-reproduction` | 出现值得分析或作为回归输入的异常。 | 修复前保存最小触发条件，之后按同一输入复验。 | Agent 将样例写到项目约定位置，在 Work 记录留出处。 |
@@ -24,12 +26,9 @@ repofoundry doctor "$trial"
 repofoundry plugins resolve-work --project "$trial"
 ```
 
-在已有学习项目接入时，把示例 Manifest 的 Learning Profile 和需要的插件合入现有配置，保留项目自己的验证入口与数据位置，并在项目的 `AGENTS.md` 指定笔记索引。若要试用最小复现，执行下列命令。独立对照同理，目录名用 `baseline-comparison`。
+Agent 从组合结果定位 `profile-learning` 的 `entry`，再按当前任务读取所需的插件。学习检查点模板位于 `learning-checkpoint` 入口旁的 `checkpoint-template.md`。
 
-```sh
-cp -R "$trial/optional-plugins/minimal-reproduction" "$trial/.foundation/plugins/"
-repofoundry plugins resolve-work --project "$trial"
-```
+已有项目接入时，保留自己的验证方式、数据位置和笔记索引。旧示例曾把 `verification-evidence`、`learning-synthesis`、`minimal-reproduction` 和 `baseline-comparison` 放在项目里。升级前检查活动插件目录，将已由框架提供的同名入口移出发现范围。项目改写过的指导可改用专有名称，并检查 `provides` 和 `requires` 是否冲突。
 
 选择一个将跨会话的真实问题，使用以下命令。将 `WORK_ID` 换成打开 Work 返回的 ID，将 `SOURCE_REFERENCE` 换成可定位的资料、实验或笔记出处，并按实际情况填写进度、范围和状态。
 
@@ -51,3 +50,9 @@ repofoundry work resume WORK_ID --project "$trial"
 
 - 下一会话能否只靠最近 Checkpoint 找到证据和明确的下一步。
 - 归并后的笔记能否独立阅读，出处能否定位。
+
+## 跨会话试用独立推理
+
+示例的 `learning/checkpoints/EXAMPLE-01.md` 是一道待答预测题。先让 Agent 展示题目，并在 Work Checkpoint 引用此路径，注明依赖任务正在等待作答。用于核对的可执行结果留到回答后读取。Work 的验证字段按实际工程证据填写。
+
+打开新会话，从项目入口发现学习插件，用 `work resume WORK_ID` 找到待答文件。核对题目仍为 `pending`，依赖任务仍在等待。收到实际答案后再运行核对、保存评价，并按学习结果继续相应任务。显式跳过时记录 `skipped_explicitly`。试用时分别检查工程记录和学习记录。

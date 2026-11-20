@@ -4,4 +4,4 @@
 
 C++ 示例声明人工验证，Python 示例演示如何声明自动验证入口。`doctor` 检查 Manifest。对示例运行 Work 写入命令会在示例目录生成 SQLite 数据库。
 
-[`learning-topic/`](learning-topic/) 是可复制的学习专题示例，包含 Learning Profile、默认学习插件和可选实验插件。接入步骤见[学习专题接入](../docs/guides/learning-topic.md)。
+[`learning-topic/`](learning-topic/) 是可复制的学习专题示例，包含 Learning Profile 配置、练习和笔记索引。学习插件由安装版本提供。接入步骤见[学习专题接入](../docs/guides/learning-topic.md)。

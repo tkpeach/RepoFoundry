@@ -17,20 +17,21 @@ def invoke(project, *arguments):
     return result.stdout
 
 
-def test_learning_example_discovers_optional_plugins_only_when_copied(tmp_path):
+def test_learning_example_discovers_shared_methods_without_local_copies(tmp_path):
     project = tmp_path / "learning"
     shutil.copytree(EXAMPLE, project)
-    initial = json.loads(invoke(project, "plugins", "resolve-work"))
-    defaults = {"work-checkpoint", "profile-learning", "learning-synthesis", "verification-evidence"}
-    assert initial["profiles"] == ["learning"]
-    assert {plugin["name"] for plugin in initial["plugins"]} == defaults
-    for plugin in (project / "optional-plugins").iterdir():
-        shutil.copytree(plugin, project / ".foundation/plugins" / plugin.name)
     configured = json.loads(invoke(project, "plugins", "resolve-work"))
+    assert configured["profiles"] == ["learning"]
+    assert all(plugin["source"] == "framework" for plugin in configured["plugins"])
     active = [plugin["name"] for plugin in configured["plugins"]]
-    assert set(active) == defaults | {"minimal-reproduction", "baseline-comparison"}
-    for name in ("minimal-reproduction", "baseline-comparison"):
+    assert set(active) == {
+        "work-checkpoint", "profile-learning", "learning-synthesis", "verification-evidence",
+        "minimal-reproduction", "baseline-comparison", "learning-participation", "learning-checkpoint",
+    }
+    for name in ("minimal-reproduction", "baseline-comparison", "learning-checkpoint"):
         assert active.index(name) > active.index("verification-evidence")
+    (checkpoint,) = [plugin for plugin in configured["plugins"] if plugin["name"] == "learning-checkpoint"]
+    assert Path(checkpoint["entry"]).with_name("checkpoint-template.md").is_file()
     assert not (project / ".foundation/events.sqlite3").exists()
 
 

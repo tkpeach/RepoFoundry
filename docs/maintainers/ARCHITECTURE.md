@@ -67,4 +67,6 @@ Manifest 的 `profiles` 是可选的工作方式声明。框架按明确的绑�
 
 维护者审查候选的适用范围、依赖、项目专有信息与授权。脚本及其他资源逐项审查。通过审查的入口纳入 `src/repofoundry/framework_plugins/`，并在 `PROFILE_PLUGINS` 登记适用 Profile。
 
+Learning Profile 将学习方法和检查点模板随包提供。项目用文件保存学习状态，Work 引用待答题路径。Agent 根据指导和项目记录执行等待、揭示证据和继续任务的流程。见 [ADR 0010](adr/0010-learning-methods.md)。
+
 `experience export` 读源项目事件库，把人工整理的总结及所选事件的标识和分类写入独立 JSON。报告从该 JSON 离线渲染，与源或目标项目的事件存储分离。字段、边界和示例见 [Profiles 与经验共享](../guides/profiles-and-sharing.md)，设计取舍见 [ADR 0007](adr/0007-profiles-and-sharing.md)。

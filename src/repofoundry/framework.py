@@ -15,6 +15,12 @@ FRAMEWORK_PLUGINS = Path(__file__).parent / "framework_plugins"
 WORK_MATCH_REASON = "The project manifest declares work and checkpoint."
 PROFILE_PLUGINS = {
     "profile-learning": (ProjectProfile.learning,),
+    "learning-participation": (ProjectProfile.learning,),
+    "verification-evidence": (ProjectProfile.learning,),
+    "learning-synthesis": (ProjectProfile.learning,),
+    "minimal-reproduction": (ProjectProfile.learning,),
+    "baseline-comparison": (ProjectProfile.learning,),
+    "learning-checkpoint": (ProjectProfile.learning,),
     "profile-delivery": (ProjectProfile.delivery,),
     "profile-experimental": (ProjectProfile.experimental,),
 }
