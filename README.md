@@ -1,6 +1,6 @@
 # RepoFoundry
 
-面向仓库、独立于 Agent Harness 的 AI 辅助开发基础设施。当前为 M5 接入与兼容性验证阶段，术语和长期需求见 [PROJECT_BRIEF.md](PROJECT_BRIEF.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，进度见 [docs/MILESTONE.md](docs/MILESTONE.md)。
+面向仓库、独立于 Agent Harness 的 AI 辅助开发基础设施。当前为 M6 Profiles 与经验共享阶段，术语和长期需求见 [PROJECT_BRIEF.md](PROJECT_BRIEF.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，进度见 [docs/MILESTONE.md](docs/MILESTONE.md)。
 
 ## 目录与归属
 
@@ -79,3 +79,7 @@ uv run repofoundry report review --project PATH --work WORK_ID --output review.h
 ## M5 接入与升级
 
 [M5 验收记录](docs/MILESTONE.md#m5真实项目接入兼容升级与替换) 记录两个真实项目在隔离副本中的接入、兼容升级与 Work 提供者替换验证。
+
+## M6 Profiles 与经验共享
+
+[M6 使用说明](docs/guides/m6-profiles-and-sharing.md) 说明如何选择 Profiles、准备项目插件回流候选，以及交换带事件出处的经验总结。

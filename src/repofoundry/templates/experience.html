@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ experience.title }} · RepoFoundry</title>
+<style>
+{% include "report.css" %}
+</style>
+</head>
+<body><div class="wrap">
+<header>
+<h1>{{ experience.title }}</h1>
+<p class="muted">来源项目 · {{ experience.source_project }}</p>
+</header>
+<nav aria-label="目录"><ul><li><a href="#summary">经验总结</a></li>
+{% if experience.unresolved %}<li><a href="#unresolved">未解决事项</a></li>{% endif %}
+<li><a href="#references">事件出处</a></li></ul></nav>
+<main>
+<section id="summary"><h2>经验总结</h2>
+<p class="muted">撰写者声明 · {{ experience.summary_kind }}</p><pre>{{ experience.summary }}</pre></section>
+{% if experience.unresolved %}
+<section id="unresolved"><h2>未解决事项</h2><ul>
+{% for item in experience.unresolved %}<li>{{ item }}</li>{% endfor %}
+</ul></section>{% endif %}
+<section id="references"><h2>事件出处</h2>
+<p>可在来源项目按事件 ID 查询原始记录。断言类型为原记录者的分类。</p>
+<div class="table"><table><thead><tr><th>事件 ID</th><th>Work ID</th><th>事件类型</th><th>断言类型</th></tr></thead>
+<tbody>
+{% for ref in experience.references %}
+<tr><td>{{ ref.event_id }}</td><td>{{ ref.work_id }}</td><td>{{ ref.event_type }}</td><td>{{ ref.assertion_kind }}</td></tr>
+{% endfor %}
+</tbody></table></div></section>
+</main>
+</div></body></html>

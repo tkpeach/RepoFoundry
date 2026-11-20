@@ -58,3 +58,9 @@ CLI 通过 `framework.resolve_work` 读取 Manifest 和适用的插件入口。�
 ## M5 固定版本与提供者替换
 
 `WorkProviderBinding` 由 RepoFoundry 发行版本指定框架入口标识和工厂。工厂通过 `WorkServiceFactory` 接收项目根目录、组合后的扩展和已解析的 Manifest。替换版本沿用原注册及持久化路径，项目插件通过 `work` 和 `checkpoint` 能力名建立依赖。入口标识、契约版本或能力声明无效时，在构造服务和接触事件库之前失败。制品固定、替换与回滚的验证见 [ADR 0006](docs/adr/0006-work-provider-binding.md)。
+
+## M6 Profiles 与经验共享
+
+Manifest 的 `profiles` 是可选的工作方式声明。框架按明确的绑定表加载相应插件，再与默认 Work 提供者和项目插件共同解析依赖。省略时保持 M5 的 Work 解析与输出。候选回流由 `plugins prepare` 输出一个已校验的 `PLUGIN.md`，进入框架前由维护者审查并登记匹配关系。
+
+`experience export` 读源项目事件库，把人工整理的总结及所选事件的标识和分类写入独立 JSON。报告从该 JSON 离线渲染，与源或目标项目的事件存储分离。字段、边界和示例见 [M6 使用说明](docs/guides/m6-profiles-and-sharing.md)，设计取舍见 [ADR 0007](docs/adr/0007-profiles-and-sharing.md)。

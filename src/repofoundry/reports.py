@@ -8,6 +8,11 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from repofoundry.store import project
 
 
+def report_environment():
+    return Environment(loader=FileSystemLoader(str(files("repofoundry").joinpath("templates"))),
+                       autoescape=select_autoescape(["html", "xml"]))
+
+
 def render_report(events, kind, work_id=None):
     if kind not in {"timeline", "review"}:
         raise ValueError("Report kind must be timeline or review")
@@ -19,7 +24,5 @@ def render_report(events, kind, work_id=None):
     evidence = [entry for entry in entries if entry["event"].event_type == "EvidenceAttached"]
     criteria = [entry for entry in entries if entry["event"].event_type == "VerificationCriteriaSet"]
     # 模板和 CSS 均打包到 Python 分发中；自动转义所有动态值。
-    env = Environment(loader=FileSystemLoader(str(files("repofoundry").joinpath("templates"))),
-                      autoescape=select_autoescape(["html", "xml"]))
-    return env.get_template("report.html").render(kind=kind, works=works, entries=entries,
+    return report_environment().get_template("report.html").render(kind=kind, works=works, entries=entries,
         failures=failures, evidence=evidence, criteria=criteria, counts=counts, work_id=work_id)

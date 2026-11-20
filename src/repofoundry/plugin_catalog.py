@@ -95,8 +95,13 @@ UniqueKeysLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
 
 
 def read_plugin_entry(path: Path, source: str) -> PluginEntry:
+    return _read_entry_and_text(path, source)[0]
+
+
+def _read_entry_and_text(path: Path, source: str) -> Tuple[PluginEntry, str]:
     try:
-        lines = path.read_text(encoding='utf-8').splitlines()
+        text = path.read_bytes().decode('utf-8')
+        lines = text.splitlines()
         if not lines or lines[0].rstrip() != '---':
             raise PluginCatalogError('Missing opening front matter delimiter')
         end = next((i for i in range(1, len(lines)) if lines[i].rstrip() == '---'), None)
@@ -112,8 +117,9 @@ def read_plugin_entry(path: Path, source: str) -> PluginEntry:
         annotations = tuple(parsed.contributes.checkpoint_annotations)
         if annotations and "checkpoint" not in requires:
             requires += ("checkpoint",)
-        return PluginEntry(parsed.name, parsed.description, parsed.contract_version,
-                           source, path.resolve(), requires, tuple(parsed.provides), annotations)
+        entry = PluginEntry(parsed.name, parsed.description, parsed.contract_version,
+                            source, path.resolve(), requires, tuple(parsed.provides), annotations)
+        return entry, text
     except (OSError, UnicodeError, yaml.YAMLError, ValidationError, PluginCatalogError) as exc:
         raise PluginCatalogError(f'{path}: {exc}') from exc
 
@@ -145,3 +151,15 @@ def discover_project_plugins(root: Path, manifest: ProjectManifest) -> List[Plug
         return result
     except OSError as exc:
         raise PluginCatalogError(f'Cannot discover plugins in {target}: {exc}') from exc
+
+
+def prepare_project_plugin(root: Path, manifest: ProjectManifest, name: str, output: Path) -> None:
+    """仅生成可审查的入口候选文件，项目其他资源需单独审查。"""
+    project_plugins = {entry.name: entry for entry in discover_project_plugins(root, manifest)}
+    if name not in project_plugins:
+        raise PluginCatalogError(f"No project plugin named {name!r}")
+    entry, text = _read_entry_and_text(project_plugins[name].entry, "project")
+    if entry.name != name:
+        raise PluginCatalogError(f"Plugin identity changed while preparing {name!r}: {entry.entry}")
+    with output.open("xb") as stream:
+        stream.write(text.encode("utf-8"))

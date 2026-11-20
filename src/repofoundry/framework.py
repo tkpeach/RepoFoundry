@@ -2,9 +2,9 @@
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Protocol, Tuple
+from typing import Dict, Protocol, Tuple
 
-from repofoundry.models import ProjectManifest
+from repofoundry.models import ProjectManifest, ProjectProfile
 from repofoundry.plugin_catalog import PluginEntry, discover_project_plugins, read_plugin_entry
 from repofoundry.plugins import CapabilityRegistry, PluginError
 from repofoundry.work import WORK_CAPABILITIES, WorkService, read_project_manifest
@@ -13,6 +13,11 @@ from repofoundry.work_extensions import WorkContribution, WorkExtensions
 
 FRAMEWORK_PLUGINS = Path(__file__).parent / "framework_plugins"
 WORK_MATCH_REASON = "The project manifest declares work and checkpoint."
+PROFILE_PLUGINS = {
+    "profile-learning": (ProjectProfile.learning,),
+    "profile-delivery": (ProjectProfile.delivery,),
+    "profile-experimental": (ProjectProfile.experimental,),
+}
 
 
 class WorkServiceFactory(Protocol):
@@ -40,6 +45,7 @@ class WorkResolution:
     provider: PluginEntry
     plugins: Tuple[PluginEntry, ...]
     factory: WorkServiceFactory
+    profile_matches: Dict[str, Tuple[ProjectProfile, ...]]
 
     def create_service(self, root: Path) -> WorkService:
         contributions = [
@@ -56,18 +62,32 @@ def resolve_work(root: Path) -> WorkResolution:
         raise PluginError("Manifest must declare work and checkpoint capabilities")
 
     binding = WORK_PROVIDER
-    entry = FRAMEWORK_PLUGINS / binding.name / "PLUGIN.md"
-    framework_plugin = read_plugin_entry(entry, "framework")
-    if framework_plugin.name != binding.name:
-        raise PluginError(f"Unbound framework plugin {framework_plugin.name!r} at {entry}")
+    framework_plugin = read_framework_plugin(binding.name)
     if set(framework_plugin.provides) != WORK_CAPABILITIES:
-        raise PluginError(f"Framework plugin {binding.name} must provide work and checkpoint: {entry}")
+        raise PluginError(f"Framework plugin {binding.name} must provide work and checkpoint: {framework_plugin.entry}")
 
-    plugins = [framework_plugin, *discover_project_plugins(root, manifest)]
+    profile_matches = {}
+    plugins = [framework_plugin]
+    selected = set(manifest.profiles)
+    for name, profiles in PROFILE_PLUGINS.items():
+        matched = tuple(profile for profile in profiles if profile in selected)
+        if matched:
+            plugins.append(read_framework_plugin(name))
+            profile_matches[name] = matched
+    plugins.extend(discover_project_plugins(root, manifest))
     registry = CapabilityRegistry(plugins)
     return WorkResolution(
         manifest=manifest,
         provider=registry.provider("work"),
         plugins=registry.plugins,
         factory=binding.factory,
+        profile_matches=profile_matches,
     )
+
+
+def read_framework_plugin(name: str) -> PluginEntry:
+    entry = FRAMEWORK_PLUGINS / name / "PLUGIN.md"
+    plugin = read_plugin_entry(entry, "framework")
+    if plugin.name != name:
+        raise PluginError(f"Unbound framework plugin {plugin.name!r} at {entry}")
+    return plugin

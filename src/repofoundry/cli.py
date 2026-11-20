@@ -38,11 +38,12 @@ def doctor(path: Optional[Path] = typer.Argument(None, help="Integrating project
 
 
 @app.command("schema")
-def schema_command(contract: str = typer.Argument(..., help="project, work, or event")) -> None:
+def schema_command(contract: str = typer.Argument(..., help="project, work, event, or experience")) -> None:
     """Print a JSON Schema to stdout."""
-    models = {"project": ProjectManifest, "work": WorkRecord, "event": DevelopmentEvent}
+    from repofoundry.experience import Experience
+    models = {"project": ProjectManifest, "work": WorkRecord, "event": DevelopmentEvent, "experience": Experience}
     if contract not in models:
-        typer.echo("Unknown contract; choose project, work, or event.", err=True)
+        typer.echo("Unknown contract; choose project, work, event, or experience.", err=True)
         raise typer.Exit(code=1)
     typer.echo(json.dumps(models[contract].model_json_schema(), ensure_ascii=False, indent=2))
 
@@ -51,9 +52,11 @@ def schema_command(contract: str = typer.Argument(..., help="project, work, or e
 work_app = typer.Typer(no_args_is_help=True, help="Record and inspect tracked work.")
 events_app = typer.Typer(no_args_is_help=True, help="Import and export project events as JSONL.")
 plugins_app = typer.Typer(no_args_is_help=True, help="Inspect plugin files and resolve framework capabilities.")
+experience_app = typer.Typer(no_args_is_help=True, help="Export curated cross-project experiences.")
 app.add_typer(work_app, name="work")
 app.add_typer(events_app, name="events")
 app.add_typer(plugins_app, name="plugins")
+app.add_typer(experience_app, name="experience")
 
 
 def service(path: Path):
@@ -95,11 +98,34 @@ def resolve_work_plugin(path: Path = typer.Option(Path("."), "--project")):
     from repofoundry.framework import WORK_MATCH_REASON, resolve_work
     try:
         resolution = resolve_work(path.resolve())
-        typer.echo(json.dumps({
+        plugin_summaries = []
+        for plugin in resolution.plugins:
+            summary = plugin.summary()
+            if plugin.name in resolution.profile_matches:
+                summary["matched_profiles"] = resolution.profile_matches[plugin.name]
+            plugin_summaries.append(summary)
+        result = {
             **resolution.provider.summary(),
             "match_reason": WORK_MATCH_REASON,
-            "plugins": [plugin.summary() for plugin in resolution.plugins],
-        }, ensure_ascii=False, indent=2))
+            "plugins": plugin_summaries,
+        }
+        if resolution.manifest.profiles:
+            result["profiles"] = resolution.manifest.profiles
+        typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+    except Exception as exc:
+        fail(exc)
+
+
+@plugins_app.command("prepare")
+def prepare_plugin(name: str, output: Path = typer.Option(..., "--output"),
+                   path: Path = typer.Option(Path("."), "--project")):
+    """Copy one project PLUGIN.md to a review location."""
+    from repofoundry.plugin_catalog import prepare_project_plugin
+    from repofoundry.work import read_project_manifest
+    try:
+        root = path.resolve()
+        prepare_project_plugin(root, read_project_manifest(root), name, output)
+        typer.echo(f"Plugin candidate prepared: {output}")
     except Exception as exc:
         fail(exc)
 
@@ -313,3 +339,42 @@ def report_timeline(output: Path = typer.Option(..., "--output"), path: Path = t
 def report_review(output: Path = typer.Option(..., "--output"), path: Path = typer.Option(Path("."), "--project"), work_id: Optional[str] = typer.Option(None, "--work")):
     """Generate an evidence-linked technical review."""
     generate_report("review", output, path, work_id)
+
+
+@experience_app.command("export")
+def export_experience(
+    source: str = typer.Option(..., "--source", help="Display name of the source project."),
+    title: str = typer.Option(..., "--title"),
+    summary: str = typer.Option(..., "--summary"),
+    event_ids: list[str] = typer.Option(..., "--event", help="Source event ID; repeat to select multiple."),
+    output: Path = typer.Option(..., "--output"),
+    kind: str = typer.Option("human-judgment", "--kind"),
+    unresolved: list[str] = typer.Option([], "--unresolved"),
+    path: Path = typer.Option(Path("."), "--project"),
+):
+    """Export a curated summary and explicitly selected event references as JSON."""
+    from uuid import UUID
+    from repofoundry.experience import build_experience
+    try:
+        event_ids = [UUID(value) for value in event_ids]
+        experience = build_experience(service(path).store, event_ids, source=source,
+                                      title=title, summary=summary, kind=kind, unresolved=unresolved)
+        with output.open("x", encoding="utf-8") as stream:
+            stream.write(experience.model_dump_json(indent=2) + "\n")
+        typer.echo(f"Experience exported: {output}")
+    except Exception as exc:
+        fail(exc)
+
+
+@report_app.command("experience")
+def report_experience(file: Path, output: Path = typer.Option(..., "--output")):
+    """Render a shared experience JSON file as offline HTML."""
+    from repofoundry.experience import Experience, render_experience
+    try:
+        experience = Experience.model_validate_json(file.read_bytes())
+        html = render_experience(experience)
+        with output.open("x", encoding="utf-8") as stream:
+            stream.write(html)
+        typer.echo(f"Report generated: {output}")
+    except Exception as exc:
+        fail(exc)

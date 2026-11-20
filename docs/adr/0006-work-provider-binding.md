@@ -1,6 +1,6 @@
 # ADR 0006：固定版本与 Work 提供者替换
 
-M5 实现与复验完成，等待用户审查。长期要求见 [PROJECT_BRIEF.md](../../PROJECT_BRIEF.md)。
+M5 已由用户确认完成。长期要求见 [PROJECT_BRIEF.md](../../PROJECT_BRIEF.md)。
 
 ## 取舍
 

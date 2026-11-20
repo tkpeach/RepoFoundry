@@ -8,7 +8,7 @@ from enum import Enum
 from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Contract(BaseModel):
@@ -36,6 +36,12 @@ class VerificationDescriptor(Contract):
     command: Optional[str] = None
 
 
+class ProjectProfile(str, Enum):
+    learning = "learning"
+    delivery = "delivery"
+    experimental = "experimental"
+
+
 class ProjectManifest(Contract):
     """接入项目配置，由 doctor 和 WorkService 分别读取。"""
 
@@ -49,6 +55,14 @@ class ProjectManifest(Contract):
     recording_policy: str = Field(min_length=1)
     plugins: Dict[str, Any] = Field(default_factory=dict)
     project_plugins_dir: str = Field(default=".foundation/plugins", min_length=1, pattern=r"\S")
+    profiles: List[ProjectProfile] = Field(default_factory=list, json_schema_extra={"uniqueItems": True})
+
+    @field_validator("profiles")
+    @classmethod
+    def validate_profiles(cls, values):
+        if len(set(values)) != len(values):
+            raise ValueError("Project profiles must be unique")
+        return values
 
 
 class WorkRecord(Contract):
@@ -67,6 +81,10 @@ class WorkRecord(Contract):
     evidence: List[str] = Field(default_factory=list)
 
 
+EventType = Literal["WorkOpened", "CheckpointRecorded", "WorkStatusChanged", "EvidenceAttached", "VerificationCriteriaSet"]
+AssertionKind = Literal["fact", "human-judgment", "agent-inference"]
+
+
 class DevelopmentEvent(Contract):
     """事件信封；payload 具体语义由重放逻辑检查。"""
 
@@ -78,6 +96,6 @@ class DevelopmentEvent(Contract):
     occurred_at: datetime
     source: str = Field(min_length=1)
     correlation_id: Optional[str] = None
-    event_type: Literal["WorkOpened", "CheckpointRecorded", "WorkStatusChanged", "EvidenceAttached", "VerificationCriteriaSet"]
-    assertion_kind: Literal["fact", "human-judgment", "agent-inference"]
+    event_type: EventType
+    assertion_kind: AssertionKind
     payload: Dict[str, Any]

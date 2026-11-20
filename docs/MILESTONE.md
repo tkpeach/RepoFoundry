@@ -1,6 +1,6 @@
 # 里程碑状态
 
-**M5 已完成阶段验收，待用户审查。** 路线图和长期需求见 [PROJECT_BRIEF.md](../PROJECT_BRIEF.md)，架构见 [ARCHITECTURE.md](../ARCHITECTURE.md)。
+**M6 已由用户确认验收。** 路线图和长期需求见 [PROJECT_BRIEF.md](../PROJECT_BRIEF.md)，架构见 [ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 ## M0：初始化与核心契约
 
@@ -43,7 +43,7 @@
 
 ## 验证与工作区
 
-最近一次在 RepoFoundry 的 Python 3.11 环境运行 `uv --no-cache run --locked --offline --no-sync pytest -q`，**62 passed**。M5 离线构建并安装 wheel，两个项目的原有检查器按各自环境执行。其他 RepoFoundry 支持的 Python 版本尚未验证。
+最近一次在 RepoFoundry 的 Python 3.11 环境运行 `uv --no-cache run --locked --offline --no-sync pytest -q`，**75 passed**。离线构建并安装 wheel，通过 M6 两项目端到端验证。其他 RepoFoundry 支持的 Python 版本尚未验证。
 
 M2 基线提交为 `749403a`，M3 为 `b27e8b4`，M4 为 `186fa1e`。历史查询支持有界输出，当前阈值为 50 条及约 32 KiB 事件内容预算，超长事件可按 ID 完整读取。
 
@@ -61,4 +61,14 @@ M2 基线提交为 `749403a`，M3 为 `b27e8b4`，M4 为 `186fa1e`。历史查�
 
 ## M5：真实项目接入、兼容升级与替换
 
-**状态：已通过阶段验收，待用户审查。** 在 `learning-notes` 和 `llm-pitfall-lab` 的隔离副本中验证了接入、兼容升级、Work 提供者替换和回滚。验证覆盖既有记录的保留以及失败时拒绝写入。项目基线、检查命令和步骤见 [M5 测试记录](../tests/m5/README.md)，实现取舍见 [ADR 0006](adr/0006-work-provider-binding.md)。进入 M6 由用户决定。
+**状态：已由用户确认完成。** 在 `learning-notes` 和 `llm-pitfall-lab` 的隔离副本中验证了接入、兼容升级、Work 提供者替换和回滚。项目基线、检查命令和步骤见 [M5 测试记录](../tests/m5/README.md)，实现取舍见 [ADR 0006](adr/0006-work-provider-binding.md)。
+
+## M6：Profiles、插件回流与经验共享
+
+**状态：已由用户确认验收。** [使用说明](guides/m6-profiles-and-sharing.md) · [ADR 0007](adr/0007-profiles-and-sharing.md)
+
+- 三种 Profile 可组合，框架插件及匹配原因可查询。未选 Profile 时，与 M5 使用同一事件库的默认 CLI 输出及两类历史 HTML 报告一致。
+- 项目插件入口可生成回流候选。隔离框架构建收录候选后，另一项目通过其 Profile 获得并使用该插件。原项目保留同名插件时明确报冲突。
+- 可将手工整理的经验和选定事件引用共享给另一个项目并生成离线 HTML。实测接收方未创建事件库，源事件保持一致。未知或重复 Profile、缺失入口、无效事件引用、不兼容交换格式及重名输出均已验证。
+- [学习专题试用](guides/learning-topic-trial.md) 提供两个默认项目插件和两个按需组合的候选。临时副本已验证失败备注、跨进程恢复、笔记归并和经验导出。
+- 两个真实项目的试点操作、环境及范围见 [M6 测试记录](../tests/m6/README.md)。
