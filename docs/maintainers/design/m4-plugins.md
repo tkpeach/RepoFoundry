@@ -1,6 +1,8 @@
-# M4：RepoFoundry 插件设计草案
+# M4 插件设计过程记录
 
-长期需求以 [PROJECT_BRIEF.md](../../PROJECT_BRIEF.md) 为准。本文讨论匹配、组合和交互，设计取舍见 [ADR 0005](../adr/0005-plugin-runtime.md)。当前 CLI 用法见 [项目插件检查](../guides/m4-plugins.md)。
+本文保留 M4 设计阶段的假设和验证问题。现行入口契约和使用方式见 [项目插件指南](../../guides/plugins.md)。
+
+长期需求以 [PROJECT_BRIEF.md](../PROJECT_BRIEF.md) 为准。本文讨论匹配、组合和交互，设计取舍见 [ADR 0005](../adr/0005-plugin-runtime.md)。当前 CLI 用法见 [项目插件检查](../../guides/plugins.md)。
 
 ## 入口与发现
 
@@ -41,7 +43,7 @@
 
 语言、依赖管理、测试工具、产物形态及仓库规模属于项目技术上下文，单靠这些标签无法确定需要哪种 AI Native 能力。Harness 的会话、模型和工具调用属于其运行职责。当前任务由 Agent 理解，匹配以项目声明为依据。项目插件名称属于发现和组合输入，固定版本、文件及依赖的可用性在兼容检查中处理。
 
-1. RepoFoundry 根据项目声明和固定版本中的规则匹配框架插件，并记录理由。M4 的基础规则使用 Manifest 的 `work` 和 `checkpoint` 声明，M6 的工作方式声明见 [Profiles](../guides/m6-profiles-and-sharing.md#选择-profiles)。
+1. RepoFoundry 根据项目声明和固定版本中的规则匹配框架插件，并记录理由。M4 的基础规则使用 Manifest 的 `work` 和 `checkpoint` 声明，M6 的工作方式声明见 [Profiles](../../guides/profiles-and-sharing.md#选择-profiles)。
 2. 发现范围内的项目插件默认参与组合。入口解析先验证契约和字段，组合时再检查缺失依赖、循环、重名和重复能力提供者。入口或组合失败时，依赖 Work 服务的命令退出，项目插件可通过只读入口检查单独诊断。
 3. 提供带来源的摘要和入口，Agent 按任务判断相关性并读取。Context 默认继续聚焦未关闭 Work 和最近 Checkpoint。插件摘要的输出预算和排序待验证。
 
@@ -51,7 +53,7 @@
 
 插件可声明所需数据，接入项目决定位置、写入和权限。框架插件目录用于保存框架内容，项目记录沿用项目事件库，报告按项目配置或授权输出。
 
-与 M3 等价的基础能力组合须保留 Work、Checkpoint、关闭、事件存储、重放和 Context 的既有行为。Work / Checkpoint 的观察点与干涉点由 RepoFoundry 提供。替换契约、顺序、失败处理及接口和数据兼容待验证。当前内部注入接口及事务边界以 [架构说明](../../ARCHITECTURE.md#m4-插件与能力) 为准。
+与 M3 等价的基础能力组合须保留 Work、Checkpoint、关闭、事件存储、重放和 Context 的既有行为。Work / Checkpoint 的观察点与干涉点由 RepoFoundry 提供。替换契约、顺序、失败处理及接口和数据兼容待验证。当前内部注入接口及事务边界以 [架构说明](../ARCHITECTURE.md#插件与能力) 为准。
 
 Checkpoint 的首个项目扩展以 `contributes` 中的 `work.checkpoint.annotate` 键声明备注规则，存在规则时隐含依赖 `checkpoint`。规则匹配当前候选记录的验证状态，只追加带来源的备注。多个插件按依赖顺序附加，同一层按发现顺序，单插件按规则列表顺序。提交后观察与关闭校验由底座内部注入，其他项目扩展点有实际用例时再设计。
 

@@ -1,8 +1,8 @@
-# M1 观察与交互点
+# Work、Manifest 与事件交换
 
-本文描述当前实现，不是新增需求或未来能力的承诺。术语和长期需求见 [需求基线](../../PROJECT_BRIEF.md)。命令中的 `PATH`、`WORK_ID` 和 `events.jsonl` 是示例占位符，需要替换为实际值；命令和参数名使用英文，自由文本可以使用任何语言。
+命令中的 `PATH`、`WORK_ID` 和 `events.jsonl` 需要替换为实际值。自由文本可以使用任何语言。
 
-## 运行前：接入项目与配置
+## 接入项目与配置
 
 `--project PATH` 指向**接入项目的根目录**，省略时为当前工作目录。Work 和 events 命令从该目录的 `.foundation/project.yaml` 读取以下字段：
 
@@ -10,12 +10,15 @@
 | --- | --- | --- |
 | `protocol_version` | `'0.1'` | 当前接受的协议版本；其他值会被配置验证拒绝。 |
 | `event_store` | `.foundation/events.sqlite3` | SQLite 路径；相对路径相对于接入项目根目录，也可为绝对路径。Work 和 events 命令会按需创建目录、数据库和表，即使只查询空状态也可能创建数据库。 |
-| `capabilities` | `[work, checkpoint]` | M1 服务要求包含这两个声明；声明本身不证明外部工具能力。 |
+| `capabilities` | `[work, checkpoint]` | Work 服务要求包含这两个声明。 |
 | `verification.kind` | `automated`、`manual` 或 `unavailable` | 描述接入项目的验证方式。 |
 | `verification.description` | `Run the CI pipeline` | 必填的非空白说明；也可描述 CI 等非本地入口。 |
 | `verification.command` | `python -m pytest` | 可选的命令描述，即使为 `automated` 也可省略；底座不执行此命令，也不检查它是否可用。 |
-| `recording_policy` | `advisory` | 记录策略声明，M1 不据此执行门禁。 |
-| `plugins` | `{}` | 插件配置占位，M1 不加载插件。 |
+| `recording_policy` | `advisory` | 描述项目的记录策略。Work 关闭条件另由 Work 命令检查。 |
+| `project_plugins_dir` | `tools/plugins` | 可选，默认 `.foundation/plugins`。见[项目插件](plugins.md)。 |
+| `profiles` | `[learning]` | 可选，选择工作方式。见 [Profiles](profiles-and-sharing.md)。 |
+
+事件流以 `event_store` 指向的文件为范围。需要隔离数据的项目应使用各自的路径，指向同一个数据库的项目会共享事件流。
 
 `repofoundry doctor PATH` 接受接入项目根目录或 Manifest 文件；省略路径时检查当前目录。它输出解析出的根目录和协议版本，检查 Manifest 格式及两个能力声明，但不检查存储可用性、Agent 入口或实际执行验证。失败返回非零退出码。`repofoundry schema project`、`schema work` 和 `schema event` 分别向标准输出打印 JSON Schema；未知名称返回失败。
 
@@ -43,7 +46,7 @@ repofoundry work checkpoint WORK_ID --project PATH --progress "Implementation co
 | `--progress` | `Implementation complete` | 必填的非空进度说明，表示调用者认为当前完成到哪里。 |
 | `--verification` | `not-run` | 必填，只能为 `passed`、`failed`、`not-run`、`blocked`、`unknown`，分别表示通过、失败、未运行、受阻、未知。 |
 | `--scope` | `Tests not yet run` | 必填的非空验证范围说明；应与实际状态一致。 |
-| `--evidence` | `git status: clean` | 可重复提供非空证据引用或说明；若未提供，必须使用 M2 的 `--capture-git` 采集证据。此示例只代表调用者的声明，不是 RepoFoundry 实际检查 Git 的结果；应替换为真实、适用的证据。 |
+| `--evidence` | `test-results.txt` | 可重复提供实际的证据引用或说明，也可用 `--capture-git` 采集 Git 状态作为证据。每个 Checkpoint 至少需要一条证据。 |
 | `--unresolved` | `Verification pending` | 可选；可重复该选项记录多项，省略表示当前记录的未解决事项列表为空。 |
 
 每个检查点携带 Work ID 和 `open` 状态。再次检查点会在当前状态投影中替换上次的进度、验证、证据与未解决事项，但历史事件仍保留。CLI 提交后才显示持久化成功；它不会核实自由文本、运行测试或自动采集 Git 状态。通过 CLI 生成的事件来源为 `cli`，断言类型为 `human-judgment`；这些标签不保证内容已由真人核实。
@@ -55,7 +58,7 @@ repofoundry work checkpoint WORK_ID --project PATH --progress "Implementation co
 | `events export --project PATH > events.jsonl` | 按数据库追加顺序将当前接入项目的事件作为 JSONL 写到标准输出；重定向创建或覆盖目标文件。 |
 | `events import events.jsonl --project PATH` | 按文件顺序导入当前项目事件，全部成功才提交；输出 `Events persisted: N`，其中 N 是新写入数量。重复导入相同事件可得到 `0`。 |
 
-每行事件含 `event_id`、`work_id`、`schema_version`、`occurred_at`、`source`、可为空的 `correlation_id`、`event_type`、`assertion_kind` 和 `payload`。类型包括 `WorkOpened`、`CheckpointRecorded`、`WorkStatusChanged`、`EvidenceAttached` 和 `VerificationCriteriaSet`；M2 使用 `work evidence` 创建 EvidenceAttached 事件。断言类型为 `fact`、`human-judgment` 或 `agent-inference`。事件保留原始输入，状态查询则展示重放后的结果；事件时间不是排序依据。
+每行事件含 `event_id`、`work_id`、`schema_version`、`occurred_at`、`source`、可为空的 `correlation_id`、`event_type`、`assertion_kind` 和 `payload`。类型包括 `WorkOpened`、`CheckpointRecorded`、`WorkStatusChanged`、`EvidenceAttached` 和 `VerificationCriteriaSet`。`work evidence` 创建 EvidenceAttached 事件。断言类型为 `fact`、`human-judgment` 或 `agent-inference`。事件保留原始输入，状态查询展示重放后的结果。重放顺序以事件追加顺序为准。
 
 导入不执行事件中记录的命令。同一事件 ID 内容冲突、缺少前置 Work、无效状态、损坏 JSON 等会导致导入失败且整批回滚。事件 ID 相同且内容相同时会跳过。关闭门禁也适用于导入；旧库中的关闭事件可以重放，但旧 JSONL 中不含理由和验证条件的关闭事件目前不能重新导入。文件过大时，当前导入会将事件读入内存。
 
@@ -63,4 +66,4 @@ repofoundry work checkpoint WORK_ID --project PATH --progress "Implementation co
 
 ## 失败和其他边界
 
-`--help` 可用于根命令或各子命令。命令失败时以非零退出码和错误信息通知调用者；不要把失败输出当作持久化确认。跨会话续接和交接见 [M2 交互说明](m2-interactions.md)。
+`--help` 可用于根命令或各子命令。命令以退出码和错误信息报告失败。另见[跨会话续接与交接](context-and-handoff.md)。

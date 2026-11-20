@@ -1,6 +1,6 @@
 # ADR 0006：固定版本与 Work 提供者替换
 
-M5 已由用户确认完成。长期要求见 [PROJECT_BRIEF.md](../../PROJECT_BRIEF.md)。
+M5 已由用户确认完成。长期要求见 [PROJECT_BRIEF.md](../PROJECT_BRIEF.md)。
 
 ## 取舍
 
@@ -9,4 +9,4 @@ M5 已由用户确认完成。长期要求见 [PROJECT_BRIEF.md](../../PROJECT_B
 - 工厂接收项目根目录、已解析的 Manifest 和已组合的 Work 扩展。替换保留当前服务操作、关闭门禁、事件模型和存储位置。绑定或入口无效时解析失败，事件库保留原状。
 - 仓库的默认提供者为 `work-checkpoint`。
 
-试点和验证过程见 [M5 测试记录](../../tests/m5/README.md)。
+试点和验证过程见 [M5 测试记录](../validation/m5.md)。

@@ -7,4 +7,3 @@ verification:
   description: 运行项目测试
   command: python -m pytest
 recording_policy: advisory
-plugins: {}

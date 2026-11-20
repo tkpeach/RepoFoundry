@@ -28,7 +28,7 @@ class VerificationStatus(str, Enum):
 
 
 class VerificationDescriptor(Contract):
-    """接入项目声明的验证方式；command 在 M1 中不会被执行。"""
+    """描述接入项目的验证方式与可选命令。"""
 
     kind: Literal["automated", "manual", "unavailable"]
     # 三种验证方式都需要非空白说明；自动化入口不一定是本地命令。

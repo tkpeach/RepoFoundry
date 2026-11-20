@@ -1,4 +1,4 @@
-# M6 Profiles、插件回流与经验共享
+# Profiles、插件候选与经验共享
 
 ## 选择 Profiles
 
@@ -14,7 +14,7 @@ profiles: [learning, delivery]
 | `delivery` | `delivery-guidance` | 验证条件、证据、交接及未解决风险 |
 | `experimental` | `experimental-guidance` | 假设、对照条件、负结果及结论适用范围 |
 
-可同时选用，也可省略。省略时沿用原有框架匹配和 CLI 输出。项目插件可在 `requires` 中依赖表中的能力。运行以下命令查看匹配的 Profile、依赖顺序和各插件的入口路径。Agent 按需阅读相关 `PLUGIN.md` 正文。
+可同时选用，也可省略。省略时使用默认 Work 提供者和已发现的项目插件。项目插件可在 `requires` 中依赖表中的能力。运行以下命令查看匹配的 Profile、依赖顺序和各插件的入口路径。Agent 按需阅读相关 `PLUGIN.md` 正文。
 
 ```shell
 repofoundry plugins resolve-work --project PATH
@@ -22,9 +22,9 @@ repofoundry plugins resolve-work --project PATH
 
 未知或重复 Profile、选中入口缺失、插件依赖缺失或冲突均会报错。Work 仍走原有记录和关闭校验。
 
-希望直接试用 Learning Profile 时，可使用 [学习专题示例和接入步骤](learning-topic-trial.md)。
+Learning Profile 的用法见[学习专题接入](learning-topic.md)。
 
-## 准备插件回流
+## 导出项目插件候选
 
 准备一个项目自己控制的评审目录，再导出已发现项目插件的入口。目标文件必须尚不存在，父目录需已存在。
 
@@ -33,7 +33,7 @@ mkdir -p review/review-practice
 repofoundry plugins prepare review-practice --project PATH --output review/review-practice/PLUGIN.md
 ```
 
-生成的是原始入口副本。发布前由框架维护者审查适用范围、依赖、项目专有信息和授权，把通过审查的入口纳入 `src/repofoundry/framework_plugins/`，在框架版本的 `PROFILE_PLUGINS` 中登记匹配关系。脚本和其他资源需逐项审查。接入项目切换到包含该插件的框架版本后，通过 Profile 发现它。如果原项目仍有同名本地插件，组合会明确报冲突，由项目决定如何迁移。
+输出是原始入口的副本，可交给维护者评审。脚本与其他资源仍在项目目录。如果新版本通过 Profile 提供同名框架插件，保留同名本地入口会导致组合报错。
 
 ## 共享跨项目经验
 

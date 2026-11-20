@@ -1,6 +1,6 @@
 # RepoFoundry 项目需求基线
 
-本文件是长期需求的唯一基线；具体设计见 ARCHITECTURE.md，阶段进展见 docs/MILESTONE.md。需求变更应更新本文件并记录必要的决策。
+本文件是长期需求的唯一基线；具体设计见 [架构](ARCHITECTURE.md)，阶段进展见 [里程碑](MILESTONE.md)。需求变更应更新本文件并记录必要的决策。
 
 ## 术语
 
@@ -49,7 +49,7 @@ RepoFoundry Context（项目开发上下文）聚焦源码难以直接恢复的�
 - Agent 按任务读取插件指导。发现或启用插件不会自动执行脚本，启用指导也不会自动创建 Work、写入事件或改变核心关闭门禁。
 - 接入项目可按需组合 Learning、Delivery 和 Experimental Profiles。项目插件经审查可随框架版本回流。跨项目经验由使用者整理并显式共享，保留来源和选定事件的引用。
 
-入口契约和组合规则见 [M4 插件设计](docs/design/m4-plugins.md)，Profiles、回流和经验共享见 [M6 使用说明](docs/guides/m6-profiles-and-sharing.md)。
+入口契约和组合规则见 [项目插件](../guides/plugins.md)，Profiles、回流和经验共享见 [Profiles 与经验共享](../guides/profiles-and-sharing.md)。
 
 经验总结、开发时间线、技术复盘和交接报告生成响应式、手机和桌面可用的离线静态 HTML，不依赖 CDN；正文宽度和行距合理，长文目录、标题、代码和表格清晰，支持浅色、深色与打印。明确区分事实、推断、结论与未解决问题，关键结论关联原始证据，并安全转义不可信内容。JSON 是交接证据的可选格式，可独立读取或附入 HTML 报告。
 

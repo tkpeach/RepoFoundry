@@ -13,7 +13,10 @@ from pydantic import ValidationError
 
 from repofoundry.models import DevelopmentEvent, ProjectManifest, WorkRecord
 
-app = typer.Typer(no_args_is_help=True, help="Repository development infrastructure.")
+app = typer.Typer(
+    no_args_is_help=True,
+    help="Record, resume, and hand off project work with your existing agent and verification tools.",
+)
 
 
 @app.command()
@@ -218,13 +221,20 @@ def codex_entry():
     """Print a suggested AGENTS.md entry without modifying project files."""
     typer.echo("""## RepoFoundry
 
+RepoFoundry provides project guidance and saved work records for your existing
+agent workflow. Use it for work that needs follow-up, verification, or handoff.
+Run the project's verification separately and record the observed result.
+
+Use `repofoundry plugins resolve-work` to find applicable plugins. Read the
+reported `entry` files relevant to the current task.
 For tracked development work, use `repofoundry work status` and
 `repofoundry context` to find unfinished work. Open a work item when needed.
 Record work-specific verification criteria with `repofoundry work criteria`.
 Before ending a session, record progress with `repofoundry work checkpoint`;
 include the verification status and scope, evidence, and unresolved items.
-Use `repofoundry work resume WORK_ID` to restore a work context and
-`repofoundry work handoff WORK_ID` to prepare a handoff. Closing requires a
+Use `repofoundry work resume WORK_ID` to read saved context,
+`repofoundry report handoff --work WORK_ID --output handoff.html` for an HTML
+handoff, or `repofoundry work handoff WORK_ID` for JSON evidence. Closing requires a
 reason and a passed record for the current criteria. These instructions are
 advisory; project code and verification tools remain the sources of truth.
 For large history results, inspect batches with `repofoundry history --offset N`;

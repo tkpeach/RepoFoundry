@@ -6,4 +6,3 @@ verification:
   kind: manual
   description: 根据项目实际构建环境进行人工验证
 recording_policy: advisory
-plugins: {}

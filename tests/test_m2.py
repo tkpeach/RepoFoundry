@@ -79,6 +79,8 @@ def test_codex_entry_and_missing_work(root):
     existing.write_text('Keep this entry')
     result = invoke('codex-entry')
     assert result.exit_code == 0 and 'repofoundry work checkpoint' in result.stdout
+    assert 'repofoundry plugins resolve-work' in result.stdout
+    assert 'repofoundry report handoff' in result.stdout
     assert existing.read_text() == 'Keep this entry'
     assert invoke('work', 'resume', '00000000-0000-0000-0000-000000000001', '--project', str(root)).exit_code != 0
     assert not json.loads(invoke('context', '--project', str(root)).stdout)['works']
