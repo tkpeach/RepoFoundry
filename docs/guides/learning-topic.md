@@ -15,13 +15,21 @@
 
 笔记格式、存放位置、实验命令和验收判据由接入项目决定。纯阅读或短问题可直接整理笔记，遇到需要复验或交接的任务再建 Work。
 
+## 教学材料与记录
+
+- 从项目入口链接学习目标、当前任务、待答题、教学材料和复验步骤。先提供完整讲解与示例，再呈现独立题。题面给全输入、适用条件与作答格式，独立题的实测输出在作答后核对。
+- 学习记录保留待答状态、原答与评估。Work 记录工程进度、验证范围和证据引用，可以同时引用学习检查点以便续接。工程验证通过后，按实际作答和评估更新学习状态。
+- 实验输入和脚本纳入 Git，命令注明运行目录和工具版本，生成物写入 Git 忽略的位置。需要随 Git 携带 Work 历史时，可版本化项目选定位置的 JSONL 事件归档，并按[事件导入导出](work-and-events.md#事件交换与可观察字段)恢复到本地事件库。
+- 使用项目自备的可填写 HTML 时，将题面、输入、格式和作答框放在一起。在实际入口验证填写、自动保存和立即保存、关闭后重新打开，以及 Agent 直接读取同一文件的原答。只读预览应提示可写入口，保存失败时应保留输入并提示重试。下方示例使用 Markdown 学习检查点。
+
 ## 使用方式
 
-安装 RepoFoundry 后，从包含 `examples/` 的源码目录执行。将 `PATH_TO_NEW_PROJECT` 换成尚未存在的目录。
+安装 RepoFoundry 后，从包含 `examples/` 的源码目录执行。将 `PATH_TO_NEW_PROJECT` 换成尚未存在的目录。复制后将项目根目录的 `README.md` 更新为真实专题的目标、实验或验证方式及资料入口。
 
 ```sh
 trial="PATH_TO_NEW_PROJECT"
 mkdir "$trial" && cp -R examples/learning-topic/. "$trial/"
+git -C "$trial" init
 repofoundry doctor "$trial"
 repofoundry plugins resolve-work --project "$trial"
 ```

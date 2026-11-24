@@ -10,8 +10,10 @@ RepoFoundry 是独立于 Agent Harness 的仓库开发辅助工具。它通过�
 
 ## 接入
 
-1. 安装项目选定版本的 RepoFoundry wheel，例如 `python -m pip install PATH_TO_WHEEL`。使用项目环境中的 `repofoundry` 命令。
-2. 在接入项目根目录创建 `.foundation/project.yaml`。使用下面的最小配置并按项目实际情况设置验证方式和事件库路径。
+1. 接入项目须纳入 Git 管理。新项目在项目根目录运行 `git init`，已有 Git 项目沿用现有仓库。
+2. 在接入项目根目录创建 `README.md`，写明项目用途、如何开始、如何运行或验证，以及主要资料入口。已有 README 时补充缺项。
+3. 安装项目选定版本的 RepoFoundry wheel，例如 `python -m pip install PATH_TO_WHEEL`。使用项目环境中的 `repofoundry` 命令。
+4. 在接入项目根目录创建 `.foundation/project.yaml`。使用下面的最小配置并按项目实际情况设置验证方式和事件库路径。
 
    ```yaml
    protocol_version: "0.1"
@@ -23,7 +25,7 @@ RepoFoundry 是独立于 Agent Harness 的仓库开发辅助工具。它通过�
    recording_policy: advisory
    ```
 
-3. 在接入项目根目录运行以下命令。维护者可按需将建议内容合入该项目自己的 `AGENTS.md`。
+5. 在接入项目根目录运行以下命令。维护者可按需将建议内容合入该项目自己的 `AGENTS.md`。
 
    ```sh
    repofoundry doctor .
