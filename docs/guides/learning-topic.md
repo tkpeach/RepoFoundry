@@ -20,7 +20,7 @@
 - 从项目入口链接学习目标、当前任务、待答题、教学材料和复验步骤。先提供完整讲解与示例，再呈现独立题。题面给全输入、适用条件与作答格式，独立题的实测输出在作答后核对。
 - 学习记录保留待答状态、原答与评估。Work 记录工程进度、验证范围和证据引用，可以同时引用学习检查点以便续接。工程验证通过后，按实际作答和评估更新学习状态。
 - 实验输入和脚本纳入 Git，命令注明运行目录和工具版本，生成物写入 Git 忽略的位置。需要随 Git 携带 Work 历史时，可版本化项目选定位置的 JSONL 事件归档，并按[事件导入导出](work-and-events.md#事件交换与可观察字段)恢复到本地事件库。
-- 使用项目自备的可填写 HTML 时，将题面、输入、格式和作答框放在一起。在实际入口验证填写、自动保存和立即保存、关闭后重新打开，以及 Agent 直接读取同一文件的原答。只读预览应提示可写入口，保存失败时应保留输入并提示重试。下方示例使用 Markdown 学习检查点。
+- `learning-checkpoint` 随包提供作答区的生成提示和 Markdown 模板。Agent 生成学习文档时默认提供可在 VS Code 文本编辑器中填写和保存的区域。项目已有可写 HTML 入口时，Agent 可生成自动增高的作答框，并在实际入口验证写回原文件。学习者使用已有的编辑和保存方式。
 
 ## 使用方式
 
@@ -34,7 +34,7 @@ repofoundry doctor "$trial"
 repofoundry plugins resolve-work --project "$trial"
 ```
 
-Agent 从组合结果定位 `profile-learning` 的 `entry`，再按当前任务读取所需的插件。学习检查点模板位于 `learning-checkpoint` 入口旁的 `checkpoint-template.md`。
+Agent 从组合结果定位 `profile-learning` 的 `entry`，再按当前任务读取所需的插件。生成学习材料时，在 `learning-checkpoint` 的入口中读取作答区指导，并用旁边的 `checkpoint-template.md`。已经启用 Learning Profile 的项目在使用包含新版指导的安装包后，沿用现有入口即可。
 
 已有项目接入时，保留自己的验证方式、数据位置和笔记索引。旧示例曾把 `verification-evidence`、`learning-synthesis`、`minimal-reproduction` 和 `baseline-comparison` 放在项目里。升级前检查活动插件目录，将已由框架提供的同名入口移出发现范围。项目改写过的指导可改用专有名称，并检查 `provides` 和 `requires` 是否冲突。
 
