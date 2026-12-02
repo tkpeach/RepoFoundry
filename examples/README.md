@@ -1,7 +1,8 @@
-# 接入项目示例
+# 接入项目示例与模板
 
-`cpp/` 和 `python/` 是用于演示 RepoFoundry 接入契约的示例目录，并非 RepoFoundry 自身的配置，也不是完整的 C++ 或 Python 项目。每个目录中的 `.foundation/project.yaml` 模拟位于接入项目根目录下的 Manifest；其中的事件存储位置和验证方式都只属于该示例。
+本目录提供用于接入 RepoFoundry 的实战示例、开箱即用模板和配置参考。
 
-C++ 示例声明人工验证，Python 示例演示如何声明自动验证入口。`doctor` 检查 Manifest。对示例运行 Work 写入命令会在示例目录生成 SQLite 数据库。
-
-[`learning-topic/`](learning-topic/) 是可复制的学习专题示例，包含 Learning Profile 配置、练习和笔记索引。学习插件由安装版本提供。接入步骤见[学习专题接入](../docs/guides/learning-topic.md)。
+- [`templates/`](templates/README.md)：**接入模板库**，提供开箱即用的 Manifest 预设（极简、CI、学习、交付）、项目插件脚手架、团队沟通交接简报以及主流 Agent（Cursor、Claude Code、Copilot、通用 AGENTS.md）的提示词配置。
+- `cpp/` 与 `python/`：演示 RepoFoundry 接入契约的基础示例目录。C++ 示例展示人工验证，Python 示例演示如何声明自动化验证命令。`repofoundry doctor` 检查 Manifest。
+- [`learning-topic/`](learning-topic/)：可复制的学习专题示例，包含 Learning Profile 配置、交互式练习与笔记索引。接入步骤见[学习专题接入](../docs/guides/learning-topic.md)。
+- [`plugin/`](plugin/PLUGIN.md)：项目自定义插件示例，演示如何配置扩展点（如验证失败时自动追加交接说明）。

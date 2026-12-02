@@ -1,0 +1,11 @@
+# 多工作模式组合配置（同时启用工程交付与学习沉淀模式，并自定义项目插件目录）
+protocol_version: "0.1"
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+profiles: [delivery, learning]
+project_plugins_dir: .foundation/plugins
+verification:
+  kind: automated
+  description: 运行工程回归测试与类型检查
+  command: cargo test
+recording_policy: advisory

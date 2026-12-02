@@ -1,0 +1,8 @@
+# 极简人工验证配置（适合探索性原型、脚本开发、无自动化测试环境或独立研究）
+protocol_version: "0.1"
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+verification:
+  kind: manual
+  description: 人工审查运行结果、代码变更与关键日志，并在 Checkpoint 中记录验证范围与观察事实
+recording_policy: advisory

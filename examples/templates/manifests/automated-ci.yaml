@@ -1,0 +1,9 @@
+# 标准自动化验证配置（适合具有单元测试、集成测试或 CI 流水线的工程项目）
+protocol_version: "0.1"
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+verification:
+  kind: automated
+  description: 运行自动化测试套件确保所有用例通过且无回归
+  command: python -m pytest
+recording_policy: advisory

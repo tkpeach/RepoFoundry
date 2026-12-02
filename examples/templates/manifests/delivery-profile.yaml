@@ -1,0 +1,10 @@
+# 交付导向配置（启用 delivery profile，适用于对工程质量、验收条件、交接证据有严格要求的团队项目）
+protocol_version: "0.1"
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+profiles: [delivery]
+verification:
+  kind: automated
+  description: 运行全量测试套件、Lint 校验与构建检查
+  command: npm test
+recording_policy: advisory
