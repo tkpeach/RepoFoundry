@@ -8,7 +8,7 @@
 {% include "report.css" %}
 </style>
 </head>
-<body><div class="wrap">
+<body id="top"><div class="wrap">
 <header>
 <p class="muted">RepoFoundry · 跨项目共享经验报告</p>
 <h1>{{ experience.title }}</h1>
@@ -17,6 +17,22 @@
   <span class="tag tag-{{ experience.summary_kind }}">{{ experience.summary_kind }}</span>
 </div>
 </header>
+
+<!-- 核心数据指标看板 (Stats Grid) -->
+<div class="stats-grid">
+  <div class="stat-card stat-card-info">
+    <span class="stat-label">经验声明分类</span>
+    <span class="stat-number" style="font-size:1.15rem;">{{ experience.summary_kind }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">出处事件数</span>
+    <span class="stat-number">{{ experience.references|length }}</span>
+  </div>
+  <div class="stat-card {% if experience.unresolved and experience.unresolved|length > 0 %}stat-card-warn{% else %}stat-card-pass{% endif %}">
+    <span class="stat-label">待验证事项</span>
+    <span class="stat-number">{{ experience.unresolved|length if experience.unresolved else 0 }}</span>
+  </div>
+</div>
 
 <div class="action-hero">
   <div class="action-hero-title">🔍 经验核查与溯源指引 (Provenance Check)</div>
@@ -47,7 +63,7 @@
 <h2>未解决事项</h2>
 <div class="alert-box alert-unresolved">
   <p class="muted" style="margin-top:0;">以下为导出时记录的遗留待验证事项或已知限制条件：</p>
-  <ul>
+  <ul class="checklist">
     {% for item in experience.unresolved %}
     <li>{{ item }}</li>
     {% endfor %}
@@ -84,5 +100,5 @@
 </section>
 </main>
 
-<footer class="muted">离线静态 HTML；由共享经验 JSON 渲染，不依赖外网或源项目 SQLite 连接。</footer>
+<a href="#top" class="back-to-top" title="回到顶部" aria-label="回到顶部">↑</a>
 </div></body></html>

@@ -106,6 +106,11 @@ recording_policy: advisory
         assert "filter-all" in chk.ids
         assert "toggle-compact" in chk.ids
         assert "json-details" in html
+        assert "stats-grid" in html
+        assert "back-to-top" in html
+        assert "top" in chk.ids
+        if kind == "timeline":
+            assert "timeline-track" in html
 
     handoff_out = tmp_path / "handoff.html"
     res = runner.invoke(app, ["report", "handoff", "--work", str(work), "--output", str(handoff_out), "--project", str(tmp_path)])
@@ -118,4 +123,8 @@ recording_policy: advisory
     assert "repofoundry work resume" in h_html
     assert "action-hero" in h_html
     assert "nav-chip" in h_html
+    assert "stats-grid" in h_html
+    assert "checklist" in h_html
+    assert "back-to-top" in h_html
+    assert "top" in h_chk.ids
 

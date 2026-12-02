@@ -8,12 +8,36 @@
 {% include "report.css" %}
 </style>
 </head>
-<body><div class="wrap">
+<body id="top"><div class="wrap">
 <header>
 <p class="muted">RepoFoundry · 可再生展示视图</p>
 <h1>{% if kind == 'timeline' %}开发时间线{% else %}技术复盘{% endif %}</h1>
 <p>本报告整理已保存的开发记录；声明类型由记录者提供，不代表独立核验。源码以工作树和 Git 为准，验证结果以验证工具为准。时间仅作辅助，事件按追加顺序排列。</p>
 </header>
+
+<!-- 核心数据指标看板 (Stats Grid) -->
+<div class="stats-grid">
+  <div class="stat-card stat-card-info">
+    <span class="stat-label">总事件数</span>
+    <span class="stat-number">{{ entries|length }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">关联工作项</span>
+    <span class="stat-number">{{ works|length }}</span>
+  </div>
+  <div class="stat-card {% if failures|length > 0 %}stat-card-fail{% endif %}">
+    <span class="stat-label">历史失败数</span>
+    <span class="stat-number">{{ failures|length }}</span>
+  </div>
+  <div class="stat-card stat-card-info">
+    <span class="stat-label">附加证据数</span>
+    <span class="stat-number">{{ evidence|length }}</span>
+  </div>
+  <div class="stat-card {% if criteria|length > 0 %}stat-card-warn{% endif %}">
+    <span class="stat-label">门禁变更数</span>
+    <span class="stat-number">{{ criteria|length }}</span>
+  </div>
+</div>
 
 <nav aria-label="目录">
 <h2>目录</h2>
@@ -107,7 +131,7 @@
 {% for item in entries if item.event.event_type == 'CheckpointRecorded' and item.event.payload.get('unresolved') %}
 <div class="card alert-unresolved">
   <p><a href="#event-{{ item.event.event_id }}">查看来源事件 {{ item.event.event_id }}</a></p>
-  <ul>
+  <ul class="checklist">
     {% for issue in item.event.payload.unresolved %}
     <li>{{ issue }}</li>
     {% endfor %}
@@ -127,6 +151,7 @@
 <section id="events">
 <h2>原始事件</h2>
 <p class="muted">按追加顺序；每条记录保留来源、断言分类和事件 ID。事实（fact）、人工判断（human-judgment）与 Agent 推断（agent-inference）均为记录者的分类。</p>
+<div class="{% if kind == 'timeline' %}timeline-track{% endif %}">
 {% for item in entries %}
 <article class="card event-card {% if item.event.event_type == 'CheckpointRecorded' and item.raw.get('verification_status') == 'failed' %}is-failure card-failure{% elif item.event.event_type == 'EvidenceAttached' %}is-evidence card-evidence{% elif item.event.event_type == 'VerificationCriteriaSet' %}is-criteria card-criteria{% endif %}" id="event-{{ item.event.event_id }}">
   <div class="event-header">
@@ -145,7 +170,7 @@
       <p><strong>验证状态</strong>: <code>{{ item.raw.get('verification_status') }}</code></p>
       {% if item.raw.get('progress') %}<p class="field-label">进度</p><pre>{{ item.raw.get('progress') }}</pre>{% endif %}
       {% if item.raw.get('verification_scope') %}<p class="field-label">验证范围</p><pre>{{ item.raw.get('verification_scope') }}</pre>{% endif %}
-      {% if item.raw.get('unresolved') %}<p class="field-label">未解决事项</p><ul>{% for u in item.raw.get('unresolved') %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
+      {% if item.raw.get('unresolved') %}<p class="field-label">未解决事项</p><ul class="checklist">{% for u in item.raw.get('unresolved') %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
     {% elif item.event.event_type == 'VerificationCriteriaSet' %}
       <p class="field-label">验收条件</p><pre>{{ item.raw.get('criteria') }}</pre>
       <p class="field-label">理由</p><pre>{{ item.raw.get('reason') }}</pre>
@@ -166,8 +191,9 @@
 {% else %}
 <p>没有事件。</p>
 {% endfor %}
+</div>
 </section>
 </main>
 
-<footer class="muted">离线静态 HTML；不执行历史命令。原始事件以事件存储或 JSONL 为准。</footer>
+<a href="#top" class="back-to-top" title="回到顶部" aria-label="回到顶部">↑</a>
 </div></body></html>

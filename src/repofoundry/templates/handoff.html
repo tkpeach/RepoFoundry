@@ -8,7 +8,7 @@
 {% include "report.css" %}
 </style>
 </head>
-<body><div class="wrap">
+<body id="top"><div class="wrap">
 <header>
 <p class="muted">RepoFoundry · 任务离线交接报告</p>
 <h1>{{ work.title }}</h1>
@@ -31,6 +31,30 @@
 </div>
 <p class="muted">依据已保存的事件记录生成。接手时请核对当前工作树及实际验证工具输出。</p>
 </header>
+
+<!-- 核心数据看板 (Stats Grid) -->
+<div class="stats-grid">
+  <div class="stat-card {% if work.verification_status == 'passed' %}stat-card-pass{% elif work.verification_status == 'failed' %}stat-card-fail{% elif work.verification_status in ['blocked', 'warn'] %}stat-card-warn{% else %}stat-card-info{% endif %}">
+    <span class="stat-label">当前验证状态</span>
+    <span class="stat-number">{{ work.verification_status|upper }}</span>
+  </div>
+  <div class="stat-card {% if work.status == 'open' %}stat-card-info{% else %}stat-card-pass{% endif %}">
+    <span class="stat-label">工作项状态</span>
+    <span class="stat-number">{{ work.status|upper }}</span>
+  </div>
+  <div class="stat-card {% if snapshot.history_available.failed_checkpoints > 0 %}stat-card-fail{% endif %}">
+    <span class="stat-label">历史失败数</span>
+    <span class="stat-number">{{ snapshot.history_available.failed_checkpoints }}</span>
+  </div>
+  <div class="stat-card stat-card-info">
+    <span class="stat-label">附加证据数</span>
+    <span class="stat-number">{{ snapshot.history_available.attached_evidence }}</span>
+  </div>
+  <div class="stat-card {% if snapshot.history_available.criteria_changes > 0 %}stat-card-warn{% endif %}">
+    <span class="stat-label">门禁条件变更</span>
+    <span class="stat-number">{{ snapshot.history_available.criteria_changes }}</span>
+  </div>
+</div>
 
 <div class="action-hero">
   <div class="action-hero-title">🚀 接手工作快捷指令 (One-Click Resume)</div>
@@ -60,8 +84,9 @@
 {% endif %}
 <p>当前验证状态 <code>{{ work.verification_status }}</code></p>
 {% if work.verification_criteria %}
-<div class="card card-criteria">
-  <p><strong>验证条件（交付门禁）</strong> · <code class="mono-id">{{ work.verification_criteria_event_id }}</code></p>
+<div class="criteria-card">
+  <div class="criteria-badge">🎯 质量验收硬门禁 (GATE CRITERIA)</div>
+  <p class="meta">门禁事件 ID · <code class="mono-id">{{ work.verification_criteria_event_id }}</code></p>
   <pre>{{ work.verification_criteria }}</pre>
 </div>
 {% endif %}
@@ -98,8 +123,8 @@
 
 {% if work.unresolved %}
 <div id="unresolved" class="alert-box alert-unresolved">
-  <h3 style="margin-top:0;">⚠️ 未解决事项与遗留风险 (Unresolved Items)</h3>
-  <ul>
+  <h3 style="margin-top:0;">⚠️ 未解决事项与待办待办清单 (Action Items)</h3>
+  <ul class="checklist">
     {% for item in work.unresolved %}
     <li>{{ item }}</li>
     {% endfor %}
@@ -153,4 +178,6 @@
 {% endif %}
 </section>
 </main>
+
+<a href="#top" class="back-to-top" title="回到顶部" aria-label="回到顶部">↑</a>
 </div></body></html>
