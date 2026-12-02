@@ -10,60 +10,130 @@
 </head>
 <body><div class="wrap">
 <header>
+<p class="muted">RepoFoundry · 任务离线交接报告</p>
 <h1>{{ work.title }}</h1>
-<p class="meta">交接报告 · Work {{ work.work_id }} · {{ work.status }}</p>
-<p class="muted">依据已保存的工作记录生成。接手时请核对当前工作树及验证结果。</p>
+<div class="meta" style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; margin:0.6rem 0;">
+  <span>Work <code class="mono-id">{{ work.work_id }}</code></span>
+  {% if work.status == 'open' %}
+  <span class="badge badge-open">进行中 OPEN</span>
+  {% else %}
+  <span class="badge badge-closed">已关闭 CLOSED</span>
+  {% endif %}
+  {% if work.verification_status == 'passed' %}
+  <span class="badge badge-pass">验证通过 PASSED</span>
+  {% elif work.verification_status == 'failed' %}
+  <span class="badge badge-fail">验证失败 FAILED</span>
+  {% elif work.verification_status in ['blocked', 'warn'] %}
+  <span class="badge badge-warn">受阻 BLOCKED</span>
+  {% else %}
+  <span class="badge badge-closed">{{ work.verification_status|upper }}</span>
+  {% endif %}
+</div>
+<p class="muted">依据已保存的事件记录生成。接手时请核对当前工作树及实际验证工具输出。</p>
 </header>
+
+<div class="action-hero">
+  <div class="action-hero-title">🚀 接手工作快捷指令 (One-Click Resume)</div>
+  <p class="muted">下一位开发者或 AI Agent 可在项目根目录下直接运行以下命令恢复完整上下文：</p>
+  <div class="command-box">
+    <code class="copyable">repofoundry work resume {{ work.work_id }} --history</code>
+    <span class="copy-hint">点击可全选复制</span>
+  </div>
+</div>
+
+<nav class="report-nav" aria-label="报告导航">
+  <a href="#status" class="nav-chip">工作状态</a>
+  <a href="#checkpoint" class="nav-chip">最新进度</a>
+  {% if work.unresolved %}<a href="#unresolved" class="nav-chip nav-chip-alert">⚠️ 未解决事项 ({{ work.unresolved|length }})</a>{% endif %}
+  <a href="#evidence" class="nav-chip">历史与证据</a>
+  {% if embed_json %}<a href="#evidence-json" class="nav-chip">JSON 快照</a>{% endif %}
+</nav>
+
 <main>
 <section id="status">
 <h2>工作状态</h2>
-{% if work.close_reason %}<p>关闭理由</p><pre>{{ work.close_reason }}</pre>{% endif %}
+{% if work.close_reason %}
+<div class="alert-box alert-closed">
+  <p><strong>任务已关闭</strong> · 关闭理由</p>
+  <pre>{{ work.close_reason }}</pre>
+</div>
+{% endif %}
 <p>当前验证状态 <code>{{ work.verification_status }}</code></p>
 {% if work.verification_criteria %}
-<p>验证条件 · <code>{{ work.verification_criteria_event_id }}</code></p>
-<pre>{{ work.verification_criteria }}</pre>
+<div class="card card-criteria">
+  <p><strong>验证条件（交付门禁）</strong> · <code class="mono-id">{{ work.verification_criteria_event_id }}</code></p>
+  <pre>{{ work.verification_criteria }}</pre>
+</div>
 {% endif %}
 </section>
+
 <section id="checkpoint">
 <h2>最近 Checkpoint</h2>
 {% if checkpoint %}
-<p class="meta">{{ checkpoint.occurred_at }} · {{ checkpoint.source }} · {{ checkpoint.assertion_kind }}</p>
-<p class="meta">事件 ID · <code>{{ checkpoint.event_id }}</code></p>
-<p>记录时的验证状态 <code>{{ checkpoint.payload.verification_status }}</code></p>
-<p>验证范围</p><pre>{{ checkpoint.payload.verification_scope }}</pre>
-<p>进度</p>
-<pre>{{ checkpoint.payload.progress }}</pre>
-{% if checkpoint.payload.checkpoint_annotations %}
-<h3>插件备注</h3>
-<ul>{% for annotation in checkpoint.payload.checkpoint_annotations %}
-<li>{{ annotation.source }} · {{ annotation.text }}</li>
-{% endfor %}</ul>
+<div class="card {% if checkpoint.payload.verification_status == 'failed' %}card-failure{% endif %}">
+  <div class="event-header">
+    <div class="meta">{{ checkpoint.occurred_at }} · {{ checkpoint.source }} · <span class="tag tag-{{ checkpoint.assertion_kind }}">{{ checkpoint.assertion_kind }}</span></div>
+    <div class="meta">事件 ID · <code class="mono-id">{{ checkpoint.event_id }}</code></div>
+  </div>
+  <p>记录时的验证状态 <code>{{ checkpoint.payload.verification_status }}</code></p>
+  <p class="field-label">验证范围</p>
+  <pre>{{ checkpoint.payload.verification_scope }}</pre>
+  <p class="field-label">进度说明</p>
+  <pre>{{ checkpoint.payload.progress }}</pre>
+
+  {% if checkpoint.payload.checkpoint_annotations %}
+  <div style="margin-top:1rem; padding:0.8rem; background:var(--panel-subtle); border-radius:6px;">
+    <h3 style="margin-top:0;">插件备注</h3>
+    <ul>
+      {% for annotation in checkpoint.payload.checkpoint_annotations %}
+      <li><strong>{{ annotation.source }}</strong> · {{ annotation.text }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<p>尚未记录 Checkpoint。</p>
 {% endif %}
-{% else %}<p>尚未记录 Checkpoint。</p>{% endif %}
+
 {% if work.unresolved %}
-<h3>未解决事项</h3>
-<ul>{% for item in work.unresolved %}<li>{{ item }}</li>{% endfor %}</ul>
+<div id="unresolved" class="alert-box alert-unresolved">
+  <h3 style="margin-top:0;">⚠️ 未解决事项与遗留风险 (Unresolved Items)</h3>
+  <ul>
+    {% for item in work.unresolved %}
+    <li>{{ item }}</li>
+    {% endfor %}
+  </ul>
+</div>
 {% endif %}
+
 {% if checkpoint and checkpoint.payload.evidence %}
 <h3>证据引用</h3>
-<ul>{% for item in checkpoint.payload.evidence %}<li>{{ item }}</li>{% endfor %}</ul>
+<ul>
+  {% for item in checkpoint.payload.evidence %}
+  <li><code class="copyable">{{ item }}</code></li>
+  {% endfor %}
+</ul>
 {% endif %}
 </section>
+
 <section id="evidence">
 <h2>历史记录与证据</h2>
 <p>失败检查点 {{ snapshot.history_available.failed_checkpoints }} · 附加证据 {{ snapshot.history_available.attached_evidence }} · 验证条件更新 {{ snapshot.history_available.criteria_changes }}</p>
 {% if snapshot.history_included %}
-{% for category, title, field in [
-    ("failed_checkpoints", "失败检查点", "progress"),
-    ("attached_evidence", "附加证据", "evidence"),
-    ("criteria_changes", "验证条件更新", "criteria"),
+{% for category, title, field, card_cls in [
+    ("failed_checkpoints", "失败检查点", "progress", "card card-failure"),
+    ("attached_evidence", "附加证据", "evidence", "card card-evidence"),
+    ("criteria_changes", "验证条件更新", "criteria", "card card-criteria"),
 ] %}
 {% if snapshot.history[category] %}
 <h3>{{ title }}</h3>
 {% for event in snapshot.history[category] %}
-<article class="card">
-<p class="meta">{{ event.occurred_at }} · {{ event.source }} · {{ event.assertion_kind }}</p>
-<p class="meta">事件 ID · <code>{{ event.event_id }}</code></p>
+<article class="{{ card_cls }}">
+<div class="event-header">
+  <p class="meta">{{ event.occurred_at }} · {{ event.source }} · <span class="tag tag-{{ event.assertion_kind }}">{{ event.assertion_kind }}</span></p>
+  <p class="meta">事件 ID · <code class="mono-id">{{ event.event_id }}</code></p>
+</div>
 <pre>{{ event.payload[field] }}</pre>
 </article>
 {% endfor %}
@@ -74,10 +144,13 @@
 {% else %}
 <p>可用 <code>--history</code> 生成带历史事件的报告。</p>
 {% endif %}
-{% if embed_json %}<details>
-<summary>交接证据 JSON</summary>
+
+{% if embed_json %}
+<details id="evidence-json">
+<summary>交接证据 JSON (点击展开/折叠完整快照)</summary>
 <pre id="handoff-evidence"><code>{{ snapshot | tojson(indent=2) }}</code></pre>
-</details>{% endif %}
+</details>
+{% endif %}
 </section>
 </main>
 </div></body></html>

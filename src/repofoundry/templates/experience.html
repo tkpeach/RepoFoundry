@@ -10,26 +10,79 @@
 </head>
 <body><div class="wrap">
 <header>
+<p class="muted">RepoFoundry · 跨项目共享经验报告</p>
 <h1>{{ experience.title }}</h1>
-<p class="muted">来源项目 · {{ experience.source_project }}</p>
+<div class="meta" style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; margin:0.6rem 0;">
+  <span>来源项目：<strong>{{ experience.source_project }}</strong></span>
+  <span class="tag tag-{{ experience.summary_kind }}">{{ experience.summary_kind }}</span>
+</div>
 </header>
-<nav aria-label="目录"><ul><li><a href="#summary">经验总结</a></li>
-{% if experience.unresolved %}<li><a href="#unresolved">未解决事项</a></li>{% endif %}
-<li><a href="#references">事件出处</a></li></ul></nav>
+
+<div class="action-hero">
+  <div class="action-hero-title">🔍 经验核查与溯源指引 (Provenance Check)</div>
+  <p class="muted">若你已获准访问该来源项目，可通过以下命令查询下方引用的原始事件详情：</p>
+  <div class="command-box">
+    <code class="copyable">repofoundry history --project &lt;SOURCE_PATH&gt; --event &lt;EVENT_ID&gt;</code>
+    <span class="copy-hint">点击可全选复制</span>
+  </div>
+</div>
+
+<nav aria-label="目录" class="report-nav">
+  <a href="#summary" class="nav-chip">经验总结</a>
+  {% if experience.unresolved %}<a href="#unresolved" class="nav-chip nav-chip-alert">⚠️ 未解决事项 ({{ experience.unresolved|length }})</a>{% endif %}
+  <a href="#references" class="nav-chip">事件出处 ({{ experience.references|length }})</a>
+</nav>
+
 <main>
-<section id="summary"><h2>经验总结</h2>
-<p class="muted">撰写者声明 · {{ experience.summary_kind }}</p><pre>{{ experience.summary }}</pre></section>
+<section id="summary">
+<h2>经验总结</h2>
+<div class="card card-evidence">
+  <p class="meta">撰写者声明 · <span class="tag tag-{{ experience.summary_kind }}">{{ experience.summary_kind }}</span></p>
+  <pre>{{ experience.summary }}</pre>
+</div>
+</section>
+
 {% if experience.unresolved %}
-<section id="unresolved"><h2>未解决事项</h2><ul>
-{% for item in experience.unresolved %}<li>{{ item }}</li>{% endfor %}
-</ul></section>{% endif %}
-<section id="references"><h2>事件出处</h2>
-<p>可在来源项目按事件 ID 查询原始记录。断言类型为原记录者的分类。</p>
-<div class="table"><table><thead><tr><th>事件 ID</th><th>Work ID</th><th>事件类型</th><th>断言类型</th></tr></thead>
-<tbody>
-{% for ref in experience.references %}
-<tr><td>{{ ref.event_id }}</td><td>{{ ref.work_id }}</td><td>{{ ref.event_type }}</td><td>{{ ref.assertion_kind }}</td></tr>
-{% endfor %}
-</tbody></table></div></section>
+<section id="unresolved">
+<h2>未解决事项</h2>
+<div class="alert-box alert-unresolved">
+  <p class="muted" style="margin-top:0;">以下为导出时记录的遗留待验证事项或已知限制条件：</p>
+  <ul>
+    {% for item in experience.unresolved %}
+    <li>{{ item }}</li>
+    {% endfor %}
+  </ul>
+</div>
+</section>
+{% endif %}
+
+<section id="references">
+<h2>事件出处</h2>
+<p class="muted">可在来源项目按事件 ID 查询原始记录。断言类型（fact/human-judgment/agent-inference）为原记录者的分类。</p>
+<div class="table">
+<table>
+  <thead>
+    <tr>
+      <th>事件 ID</th>
+      <th>Work ID</th>
+      <th>事件类型</th>
+      <th>断言类型</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for ref in experience.references %}
+    <tr>
+      <td><code class="mono-id">{{ ref.event_id }}</code></td>
+      <td><code class="mono-id">{{ ref.work_id }}</code></td>
+      <td><strong>{{ ref.event_type }}</strong></td>
+      <td><span class="tag tag-{{ ref.assertion_kind }}">{{ ref.assertion_kind }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+</section>
 </main>
+
+<footer class="muted">离线静态 HTML；由共享经验 JSON 渲染，不依赖外网或源项目 SQLite 连接。</footer>
 </div></body></html>

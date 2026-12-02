@@ -51,3 +51,71 @@ def test_documentation_guides_exist_and_accessible():
         assert file_path.exists(), f"Guide {guide} should exist"
         content = file_path.read_text(encoding="utf-8")
         assert len(content.strip()) > 100, f"Guide {guide} should have meaningful content"
+
+
+def test_interactive_report_features(tmp_path):
+    from uuid import uuid4
+    from html.parser import HTMLParser
+    from repofoundry.work import WorkService
+
+    class Checker(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids = set()
+            self.anchors = []
+            self.external_assets = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if "id" in attrs:
+                self.ids.add(attrs["id"])
+            if tag == "a" and attrs.get("href", "").startswith("#"):
+                self.anchors.append(attrs["href"][1:])
+            if tag in ("link", "script", "img"):
+                self.external_assets.append(tag)
+
+    folder = tmp_path / ".foundation"
+    folder.mkdir()
+    (folder / "project.yaml").write_text("""protocol_version: '0.1'
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+verification: {kind: manual, description: manual}
+recording_policy: advisory
+""")
+
+    service = WorkService(tmp_path)
+    work = uuid4()
+    service.record(work, "WorkOpened", {"title": "Feature refactoring"})
+    service.record(work, "VerificationCriteriaSet", {"criteria": "Run all tests", "reason": "Gate"})
+    service.record(work, "CheckpointRecorded", {
+        "status": "open", "progress": "Wrote unit tests", "verification_status": "failed",
+        "verification_scope": "unit tests", "evidence": ["test_out.log"], "unresolved": ["Fix bug #1"],
+    })
+    service.record(work, "EvidenceAttached", {"evidence": "Architectural decision"})
+
+    for kind in ("timeline", "review"):
+        out = tmp_path / f"{kind}.html"
+        res = runner.invoke(app, ["report", kind, "--output", str(out), "--project", str(tmp_path)])
+        assert res.exit_code == 0, res.output
+        html = out.read_text(encoding="utf-8")
+        chk = Checker()
+        chk.feed(html)
+        assert not chk.external_assets
+        assert set(chk.anchors) <= chk.ids
+        assert "filter-toolbar" in html
+        assert "filter-all" in chk.ids
+        assert "toggle-compact" in chk.ids
+        assert "json-details" in html
+
+    handoff_out = tmp_path / "handoff.html"
+    res = runner.invoke(app, ["report", "handoff", "--work", str(work), "--output", str(handoff_out), "--project", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    h_html = handoff_out.read_text(encoding="utf-8")
+    h_chk = Checker()
+    h_chk.feed(h_html)
+    assert not h_chk.external_assets
+    assert set(h_chk.anchors) <= h_chk.ids
+    assert "repofoundry work resume" in h_html
+    assert "action-hero" in h_html
+    assert "nav-chip" in h_html
+

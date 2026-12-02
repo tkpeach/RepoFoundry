@@ -9,16 +9,165 @@
 </style>
 </head>
 <body><div class="wrap">
-<header><p class="muted">RepoFoundry · 可再生展示视图</p><h1>{% if kind == 'timeline' %}开发时间线{% else %}技术复盘{% endif %}</h1><p>本报告整理已保存的开发记录；声明类型由记录者提供，不代表独立核验。源码以工作树和 Git 为准，验证结果以验证工具为准。时间仅作辅助，事件按追加顺序排列。</p></header>
-<nav aria-label="目录"><h2>目录</h2><ul><li><a href="#overview">工作概览</a></li>{% if kind == 'review' %}<li><a href="#failures">历史失败</a></li><li><a href="#decisions">附加记录与条件</a></li><li><a href="#unresolved">未解决事项</a></li><li><a href="#conclusions">结论与推断</a></li>{% endif %}<li><a href="#events">原始事件</a></li></ul></nav>
-<main><section id="overview"><h2>工作概览</h2><p>范围：{% if work_id %}Work {{ work_id }}{% else %}整个事件库{% endif %}；包含该范围内全部 {{ entries|length }} 条事件，共 {{ works|length }} 项工作。本报告仅展示历史记录，不作为当前工作状态文档。</p>
-{% if works %}<div class="table"><table><thead><tr><th>工作</th><th>工作 ID</th></tr></thead><tbody>{% for w in works %}<tr><td>{{ w.title }}</td><td>{{ w.work_id }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>没有可显示的工作记录。</p>{% endif %}</section>
-{% if kind == 'review' %}
-<section id="failures"><h2>历史失败</h2><p class="muted">以下为被记录为 failed 的检查点，不自动推断失败原因。</p>{% for item in failures %}<div class="card"><p><a href="#event-{{ item.event.event_id }}">事件 {{ item.event.event_id }}</a> · {{ item.event.assertion_kind }}</p><pre><code>{{ item.payload }}</code></pre></div>{% else %}<p>没有记录为 failed 的检查点。</p>{% endfor %}</section>
-<section id="decisions"><h2>附加记录与验证条件</h2><p class="muted">附加记录可能包含决策或证据，原文由记录者分类；条件变更记录单独列示。</p>{% for item in evidence + criteria %}<div class="card"><p><a href="#event-{{ item.event.event_id }}">{{ item.event.event_type }} · {{ item.event.event_id }}</a> · {{ item.event.assertion_kind }}</p><pre><code>{{ item.payload }}</code></pre></div>{% else %}<p>没有附加记录或验证条件。</p>{% endfor %}</section>
-<section id="unresolved"><h2>历史检查点中的未解决事项</h2><p class="muted">以下是检查点当时记录的事项，不代表当前仍未解决。</p>{% for item in entries if item.event.event_type == 'CheckpointRecorded' and item.event.payload.get('unresolved') %}<div class="card"><p><a href="#event-{{ item.event.event_id }}">查看来源事件 {{ item.event.event_id }}</a></p><ul>{% for issue in item.event.payload.unresolved %}<li>{{ issue }}</li>{% endfor %}</ul></div>{% else %}<p>没有记录过未解决事项。</p>{% endfor %}</section>
-<section id="conclusions"><h2>结论与推断</h2><p>本报告不自动生成技术结论或根因推断。标记为 <code>agent-inference</code> 的原始记录可在下方事件中查看；其适用性需要人工判断。</p></section>
+<header>
+<p class="muted">RepoFoundry · 可再生展示视图</p>
+<h1>{% if kind == 'timeline' %}开发时间线{% else %}技术复盘{% endif %}</h1>
+<p>本报告整理已保存的开发记录；声明类型由记录者提供，不代表独立核验。源码以工作树和 Git 为准，验证结果以验证工具为准。时间仅作辅助，事件按追加顺序排列。</p>
+</header>
+
+<nav aria-label="目录">
+<h2>目录</h2>
+<ul>
+  <li><a href="#overview">工作概览</a></li>
+  {% if kind == 'review' %}
+  <li><a href="#failures">历史失败</a></li>
+  <li><a href="#decisions">附加记录与条件</a></li>
+  <li><a href="#unresolved">未解决事项</a></li>
+  <li><a href="#conclusions">结论与推断</a></li>
+  {% endif %}
+  <li><a href="#events">原始事件</a></li>
+</ul>
+</nav>
+
+<main>
+<!-- 纯 CSS 无脚本交互式筛选工具栏 -->
+<input type="radio" name="event-filter" id="filter-all" checked class="filter-radio">
+<input type="radio" name="event-filter" id="filter-failures" class="filter-radio">
+<input type="radio" name="event-filter" id="filter-evidence" class="filter-radio">
+<input type="radio" name="event-filter" id="filter-criteria" class="filter-radio">
+<input type="checkbox" id="toggle-compact" class="filter-checkbox">
+
+<div class="filter-toolbar">
+  <span class="filter-label">⚡ 交互筛选：</span>
+  <label for="filter-all" class="filter-tab">全部 ({{ entries|length }})</label>
+  {% if failures|length > 0 %}<label for="filter-failures" class="filter-tab">🔴 仅失败 ({{ failures|length }})</label>{% endif %}
+  {% if evidence|length > 0 %}<label for="filter-evidence" class="filter-tab">📎 附加证据 ({{ evidence|length }})</label>{% endif %}
+  {% if criteria|length > 0 %}<label for="filter-criteria" class="filter-tab">🎯 门禁变更 ({{ criteria|length }})</label>{% endif %}
+  <span style="flex-grow:1;"></span>
+  <label for="toggle-compact" class="toggle-tab">📋 切换紧凑视图</label>
+</div>
+
+<section id="overview">
+<h2>工作概览</h2>
+<p>范围：{% if work_id %}Work {{ work_id }}{% else %}整个事件库{% endif %}；包含该范围内全部 {{ entries|length }} 条事件，共 {{ works|length }} 项工作。本报告仅展示历史记录，不作为当前工作状态文档。</p>
+{% if works %}
+<div class="table">
+<table>
+  <thead>
+    <tr>
+      <th>工作</th>
+      <th>工作 ID</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for w in works %}
+    <tr>
+      <td><strong>{{ w.title }}</strong></td>
+      <td><code class="mono-id">{{ w.work_id }}</code></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>没有可显示的工作记录。</p>
 {% endif %}
-<section id="events"><h2>原始事件</h2><p class="muted">按追加顺序；每条记录保留来源、断言分类和事件 ID。事实（fact）、人工判断（human-judgment）与 Agent 推断（agent-inference）均为记录者的分类。</p>{% for item in entries %}<article class="card" id="event-{{ item.event.event_id }}"><h3>{{ loop.index }}. {{ item.event.event_type }}</h3><p><span class="tag">{{ item.event.assertion_kind }}</span><span class="tag">{{ item.event.source }}</span></p><p class="meta">事件 {{ item.event.event_id }} · Work {{ item.event.work_id }} · 记录时间 {{ item.event.occurred_at.isoformat() }} · Schema {{ item.event.schema_version }}{% if item.event.correlation_id %} · 关联 {{ item.event.correlation_id }}{% endif %}</p><pre><code>{{ item.payload }}</code></pre></article>{% else %}<p>没有事件。</p>{% endfor %}</section></main>
+</section>
+
+{% if kind == 'review' %}
+<section id="failures">
+<h2>历史失败</h2>
+<p class="muted">以下为被记录为 failed 的检查点，不自动推断失败原因。</p>
+{% for item in failures %}
+<div class="card card-failure">
+  <p><a href="#event-{{ item.event.event_id }}">事件 {{ item.event.event_id }}</a> · <span class="tag tag-{{ item.event.assertion_kind }}">{{ item.event.assertion_kind }}</span></p>
+  <pre><code>{{ item.payload }}</code></pre>
+</div>
+{% else %}
+<p>没有记录为 failed 的检查点。</p>
+{% endfor %}
+</section>
+
+<section id="decisions">
+<h2>附加记录与验证条件</h2>
+<p class="muted">附加记录可能包含决策或证据，原文由记录者分类；条件变更记录单独列示。</p>
+{% for item in evidence + criteria %}
+<div class="card {% if item.event.event_type == 'EvidenceAttached' %}card-evidence{% else %}card-criteria{% endif %}">
+  <p><a href="#event-{{ item.event.event_id }}">{{ item.event.event_type }} · {{ item.event.event_id }}</a> · <span class="tag tag-{{ item.event.assertion_kind }}">{{ item.event.assertion_kind }}</span></p>
+  <pre><code>{{ item.payload }}</code></pre>
+</div>
+{% else %}
+<p>没有附加记录或验证条件。</p>
+{% endfor %}
+</section>
+
+<section id="unresolved">
+<h2>历史检查点中的未解决事项</h2>
+<p class="muted">以下是检查点当时记录的事项，不代表当前仍未解决。</p>
+{% for item in entries if item.event.event_type == 'CheckpointRecorded' and item.event.payload.get('unresolved') %}
+<div class="card alert-unresolved">
+  <p><a href="#event-{{ item.event.event_id }}">查看来源事件 {{ item.event.event_id }}</a></p>
+  <ul>
+    {% for issue in item.event.payload.unresolved %}
+    <li>{{ issue }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<p>没有记录过未解决事项。</p>
+{% endfor %}
+</section>
+
+<section id="conclusions">
+<h2>结论与推断</h2>
+<p>本报告不自动生成技术结论或根因推断。标记为 <code>agent-inference</code> 的原始记录可在下方事件中查看；其适用性需要人工判断。</p>
+</section>
+{% endif %}
+
+<section id="events">
+<h2>原始事件</h2>
+<p class="muted">按追加顺序；每条记录保留来源、断言分类和事件 ID。事实（fact）、人工判断（human-judgment）与 Agent 推断（agent-inference）均为记录者的分类。</p>
+{% for item in entries %}
+<article class="card event-card {% if item.event.event_type == 'CheckpointRecorded' and item.raw.get('verification_status') == 'failed' %}is-failure card-failure{% elif item.event.event_type == 'EvidenceAttached' %}is-evidence card-evidence{% elif item.event.event_type == 'VerificationCriteriaSet' %}is-criteria card-criteria{% endif %}" id="event-{{ item.event.event_id }}">
+  <div class="event-header">
+    <h3 class="event-title">{{ loop.index }}. {{ item.event.event_type }}</h3>
+    <div>
+      <span class="tag tag-{{ item.event.assertion_kind }}">{{ item.event.assertion_kind }}</span>
+      <span class="tag">{{ item.event.source }}</span>
+    </div>
+  </div>
+  <p class="meta">
+    事件 <code class="mono-id">{{ item.event.event_id }}</code> · Work <code class="mono-id">{{ item.event.work_id }}</code> · 记录时间 {{ item.event.occurred_at.isoformat() }} · Schema {{ item.event.schema_version }}{% if item.event.correlation_id %} · 关联 {{ item.event.correlation_id }}{% endif %}
+  </p>
+  
+  <div class="event-body">
+    {% if item.event.event_type == 'CheckpointRecorded' %}
+      <p><strong>验证状态</strong>: <code>{{ item.raw.get('verification_status') }}</code></p>
+      {% if item.raw.get('progress') %}<p class="field-label">进度</p><pre>{{ item.raw.get('progress') }}</pre>{% endif %}
+      {% if item.raw.get('verification_scope') %}<p class="field-label">验证范围</p><pre>{{ item.raw.get('verification_scope') }}</pre>{% endif %}
+      {% if item.raw.get('unresolved') %}<p class="field-label">未解决事项</p><ul>{% for u in item.raw.get('unresolved') %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
+    {% elif item.event.event_type == 'VerificationCriteriaSet' %}
+      <p class="field-label">验收条件</p><pre>{{ item.raw.get('criteria') }}</pre>
+      <p class="field-label">理由</p><pre>{{ item.raw.get('reason') }}</pre>
+    {% elif item.event.event_type == 'EvidenceAttached' %}
+      <p class="field-label">附加证据</p><pre>{{ item.raw.get('evidence') }}</pre>
+    {% elif item.event.event_type == 'WorkOpened' %}
+      <p class="field-label">任务标题</p><pre>{{ item.raw.get('title') }}</pre>
+    {% elif item.event.event_type == 'WorkStatusChanged' %}
+      <p class="field-label">状态变更</p><pre>{{ item.raw.get('status') }} · {{ item.raw.get('reason') }}</pre>
+    {% endif %}
+  </div>
+
+  <details class="json-details">
+    <summary>原始 Payload JSON (点击展开/折叠)</summary>
+    <pre><code>{{ item.payload }}</code></pre>
+  </details>
+</article>
+{% else %}
+<p>没有事件。</p>
+{% endfor %}
+</section>
+</main>
+
 <footer class="muted">离线静态 HTML；不执行历史命令。原始事件以事件存储或 JSONL 为准。</footer>
 </div></body></html>

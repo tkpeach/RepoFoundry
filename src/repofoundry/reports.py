@@ -26,7 +26,7 @@ def render_report(events, kind, work_id=None):
     # 未过滤的同一 Work 事件顺序才能构造状态；报告入口按 Work 筛选完整流。
     works = list(project(events).values())
     counts = Counter(e.event_type for e in events)
-    entries = [{"event": e, "payload": json.dumps(e.payload, ensure_ascii=False, indent=2)} for e in events]
+    entries = [{"event": e, "payload": json.dumps(e.payload, ensure_ascii=False, indent=2), "raw": e.payload} for e in events]
     failures = [entry for entry in entries if entry["event"].event_type == "CheckpointRecorded" and entry["event"].payload.get("verification_status") == "failed"]
     evidence = [entry for entry in entries if entry["event"].event_type == "EvidenceAttached"]
     criteria = [entry for entry in entries if entry["event"].event_type == "VerificationCriteriaSet"]
