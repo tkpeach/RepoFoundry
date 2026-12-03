@@ -331,19 +331,88 @@ before drawing conclusions. RepoFoundry does not rank semantic relevance.""")
 
 
 @app.command("context")
-def context_command(path: Path = typer.Option(Path("."), "--project"), history: bool = typer.Option(False, "--history", help="Include historical failures and evidence.")):
+def context_command(
+    path: Path = typer.Option(Path("."), "--project"),
+    history: bool = typer.Option(False, "--history", help="Include historical failures and evidence."),
+    for_agent: bool = typer.Option(False, "--for-agent", help="Render a token-efficient, high-signal summary for AI agents."),
+):
     """Show recorded context for unfinished work in this project."""
+    from repofoundry.context import format_agent_context
     try:
-        typer.echo(json.dumps(service(path).context(include_history=history), ensure_ascii=False, indent=2))
+        data = service(path).context(include_history=history)
+        if for_agent:
+            typer.echo(format_agent_context(data))
+        else:
+            typer.echo(json.dumps(data, ensure_ascii=False, indent=2))
     except Exception as exc:
         fail(exc)
 
 
 @work_app.command("resume")
-def work_resume(work_id: str, path: Path = typer.Option(Path("."), "--project"), history: bool = typer.Option(False, "--history", help="Include this work item's history.")):
+def work_resume(
+    work_id: str,
+    path: Path = typer.Option(Path("."), "--project"),
+    history: bool = typer.Option(False, "--history", help="Include this work item's history."),
+    for_agent: bool = typer.Option(False, "--for-agent", help="Render a token-efficient, high-signal summary for AI agents."),
+):
     """Show the saved context of an unfinished work item."""
+    from repofoundry.context import format_agent_context
     try:
-        typer.echo(json.dumps(service(path).context(work_id, require_open=True, include_history=history), ensure_ascii=False, indent=2))
+        data = service(path).context(work_id, require_open=True, include_history=history)
+        if for_agent:
+            typer.echo(format_agent_context(data))
+        else:
+            typer.echo(json.dumps(data, ensure_ascii=False, indent=2))
+    except Exception as exc:
+        fail(exc)
+
+
+@work_app.command("verify-closed")
+def work_verify_closed(
+    work_id: Optional[str] = typer.Argument(None, help="Optional Work ID to verify. If omitted, checks all work items."),
+    path: Path = typer.Option(Path("."), "--project"),
+    require_fact: bool = typer.Option(False, "--require-fact", help="Require at least one [Machine Fact] evidence item."),
+):
+    """Verify that work items are safely and properly closed (ideal for CI pipelines)."""
+    from uuid import UUID
+    from repofoundry.models import VerificationStatus
+    try:
+        s = service(path)
+        works = s.status()
+
+        if work_id is not None:
+            key = str(UUID(work_id))
+            if key not in works:
+                raise ValueError(f"Work item {work_id} does not exist.")
+            target_works = [works[key]]
+        else:
+            if not works:
+                typer.echo("No tracked work items found in project.")
+                return
+            target_works = list(works.values())
+
+        # Check for unclosed works
+        open_works = [w for w in target_works if w.status != "closed"]
+        if open_works:
+            lines = [f"CI Gate FAILED: {len(open_works)} work item(s) are not closed:"]
+            for w in open_works:
+                lines.append(f"  - Work {w.work_id} ('{w.title}') [Status: {w.status}, Verification: {w.verification_status}]")
+                if w.unresolved:
+                    lines.append(f"    Unresolved: {', '.join(w.unresolved)}")
+            raise ValueError("\n".join(lines))
+
+        # For closed works, check quality gates
+        for w in target_works:
+            if w.verification_status != VerificationStatus.passed:
+                raise ValueError(f"CI Gate FAILED: Closed work {w.work_id} ('{w.title}') does not have passed verification status (was: {w.verification_status}).")
+            if require_fact:
+                has_fact = any("[Machine Fact]" in ev for ev in w.evidence)
+                if not has_fact:
+                    raise ValueError(f"CI Gate FAILED: Closed work {w.work_id} lacks required [Machine Fact] verification evidence.")
+
+        typer.echo(f"✓ CI Gate PASSED: {len(target_works)} work item(s) properly verified and closed.")
+        for w in target_works:
+            typer.echo(f"  * Work {w.work_id}: {w.title} (Reason: {w.close_reason})")
     except Exception as exc:
         fail(exc)
 

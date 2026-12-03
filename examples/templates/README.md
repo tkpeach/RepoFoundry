@@ -21,6 +21,7 @@
 | | [`agents/cursorrules.md`](agents/cursorrules.md) | 适用于 Cursor 的 `.cursorrules` / rules 配置 |
 | | [`agents/claude.md`](agents/claude.md) | 适用于 Claude Code 的 `CLAUDE.md` 配置 |
 | | [`agents/copilot-instructions.md`](agents/copilot-instructions.md) | 适用于 GitHub Copilot 的 instructions 配置 |
+| **CI 自动化流水线** | [`ci/delivery-gate.yml`](ci/delivery-gate.yml) | GitHub Actions 工作流模板，通过 `verify-closed` 强制 PR 验收门禁 |
 
 ---
 

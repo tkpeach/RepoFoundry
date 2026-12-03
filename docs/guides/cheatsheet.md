@@ -76,13 +76,14 @@ repofoundry work checkpoint WORK_ID \
 | `work evidence` | `repofoundry work evidence WORK_ID --text "关键决策" --kind human-judgment` | 记录补充事实或决策。`--kind` 可选：`fact`、`human-judgment`（默认）、`agent-inference` |
 | `work status` | `repofoundry work status`<br>`repofoundry work status --all` | 查看当前未关闭的工作列表。加 `--all` 包含历史已关闭工作 |
 | `work close` | `repofoundry work close WORK_ID --reason "关闭理由"` | 严格门禁：**当前必须存在针对现行 criteria 的 passed 检查点，且提供非空理由**，否则拒绝关闭 |
+| `work verify-closed` | `repofoundry work verify-closed [WORK_ID]`<br>`[--require-fact]` | **CI 流水线守门员**：校验特定 Work 或全仓所有任务是否均已合法通过验收并关闭（未关闭或未通过则非零退出） |
 
 ### 3. 上下文与跨会话恢复 (Context & Handoff)
 
 | 命令 | 常用示例 | 作用说明 |
 | :--- | :--- | :--- |
-| `context` | `repofoundry context`<br>`repofoundry context --history` | 查看全局未完成工作和最近检查点。加 `--history` 在预算内返回历史事件 |
-| `work resume` | `repofoundry work resume WORK_ID`<br>`repofoundry work resume WORK_ID --history` | 恢复指定未完成任务的详细记录与检查点状态 |
+| `context` | `repofoundry context`<br>`repofoundry context --for-agent`<br>`repofoundry context --history` | 查看全局未完成工作和最近检查点。加 `--for-agent` 输出紧凑高信噪比视图（省 85% Token）；加 `--history` 返回历史事件 |
+| `work resume` | `repofoundry work resume WORK_ID`<br>`repofoundry work resume WORK_ID --for-agent` | 恢复指定任务的状态。加 `--for-agent` 输出适合作为 Agent 提示词前置上下文的紧凑卡片 |
 | `work handoff` | `repofoundry work handoff WORK_ID [--history]` | 输出交接专用的结构化 JSON 数据 |
 
 ### 4. 离线报告生成 (Offline Reports)

@@ -57,3 +57,64 @@ def build_context(events, work_id=None, require_open=False, include_history=Fals
                 "criteria_changes": [e.model_dump(mode="json", exclude_unset=True) for e in criteria],
             }
     return response
+
+
+def format_agent_context(context_dict: dict) -> str:
+    """将上下文数据转换为面向 AI Agent 的紧凑、高信噪比文本，显著减少 Token 消耗并聚焦 L1/L0 事实。"""
+    works = context_dict.get("works", [])
+    if not works:
+        return "No unfinished work items found. Use `repofoundry work open <TITLE>` to start."
+
+    lines = ["=== REPOFOUNDRY AGENT CONTEXT ==="]
+    for item in works:
+        w = item["work"]
+        wid = w["work_id"]
+        title = w["title"]
+        status = w["status"]
+        criteria = w.get("verification_criteria") or "(None defined - run `work criteria` first)"
+        v_status = w.get("verification_status") or "unknown"
+        v_scope = w.get("verification_scope") or ""
+        progress = w.get("progress") or "(No progress recorded yet)"
+        unresolved = w.get("unresolved") or []
+        evidence = w.get("evidence") or []
+
+        lines.append(f"Work ID: {wid}")
+        lines.append(f"Title: {title} [Status: {status}]")
+        lines.append(f"L1 Acceptance Criteria: {criteria}")
+        lines.append(f"Latest Verification: {v_status} ({v_scope})")
+        lines.append(f"Progress: {progress}")
+
+        machine_facts = [ev for ev in evidence if "[Machine Fact]" in ev]
+        git_inspections = [ev for ev in evidence if "[Git inspection" in ev]
+
+        if machine_facts:
+            fact_lines = machine_facts[-1].splitlines()
+            header = fact_lines[0] if fact_lines else "[Machine Fact]"
+            exit_code_line = fact_lines[1] if len(fact_lines) > 1 else ""
+            lines.append(f"Latest Fact: {header} | {exit_code_line}")
+        elif evidence:
+            first_line = evidence[-1].splitlines()[0] if evidence[-1].splitlines() else ""
+            lines.append(f"Latest Evidence: {first_line}")
+
+        if git_inspections:
+            lines.append(f"Latest Git: {git_inspections[-1].strip()}")
+
+        if unresolved:
+            lines.append("Unresolved Items (Action required):")
+            for u in unresolved:
+                lines.append(f"  * {u}")
+        else:
+            lines.append("Unresolved Items: None")
+
+        hist_avail = context_dict.get("history_available", {})
+        failed_count = hist_avail.get("failed_checkpoints", 0)
+        if failed_count:
+            lines.append(f"History Note: {failed_count} past failure checkpoint(s) recorded in project history.")
+
+        lines.append("---------------------------------")
+
+    lines.append("Directives for Agent:")
+    lines.append("1. Satisfy L1 Criteria before completing task.")
+    lines.append("2. Run tests and record machine fact via `work run-check`.")
+    lines.append("3. Do not weaken test assertions to force green.")
+    return "\n".join(lines)

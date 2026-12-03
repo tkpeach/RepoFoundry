@@ -155,3 +155,78 @@ recording_policy: advisory
     )
     assert res_valid_close.exit_code == 0
     assert "Work closed and persisted" in res_valid_close.stdout
+
+
+def test_agent_compact_context_and_ci_verify_closed(tmp_path):
+    project_root = tmp_path / "ci_agent_proj"
+    project_root.mkdir()
+    (project_root / ".foundation").mkdir()
+    (project_root / ".foundation" / "project.yaml").write_text("""protocol_version: "0.1"
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+profiles: [delivery]
+verification:
+  kind: automated
+  description: 自动化回归测试
+  command: python3 -c "import sys; sys.exit(0)"
+recording_policy: advisory
+""", encoding="utf-8")
+
+    # 初始化 Git 仓库
+    subprocess.run(["git", "init", "-q", str(project_root)], check=True)
+    (project_root / "README.md").write_text("# Test", encoding="utf-8")
+    subprocess.run(["git", "-C", str(project_root), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(project_root), "commit", "-q", "-m", "init"], check=True)
+
+    # 1. 初始空项目校验
+    res_empty_ctx = run("context", "--for-agent", "--project", str(project_root))
+    assert "No unfinished work items found" in res_empty_ctx.stdout
+
+    res_empty_ci = run("work", "verify-closed", "--project", str(project_root))
+    assert res_empty_ci.exit_code == 0
+    assert "No tracked work items found" in res_empty_ci.stdout
+
+    # 2. 开工并设置 Criteria
+    res_open = run("work", "open", "设计分布式重试器", "--project", str(project_root))
+    work_id = res_open.stdout.strip().split()[-1]
+    run("work", "criteria", work_id, "--text", "指数退避算法且单测全过", "--reason", "初始规格", "--project", str(project_root))
+
+    # 3. 验证未关闭时 CI 门禁失败
+    res_ci_fail = run("work", "verify-closed", work_id, "--project", str(project_root))
+    assert res_ci_fail.exit_code != 0
+    assert "CI Gate FAILED" in res_ci_fail.stderr
+
+    # 全仓检查同样失败
+    res_ci_all_fail = run("work", "verify-closed", "--project", str(project_root))
+    assert res_ci_all_fail.exit_code != 0
+    assert "1 work item(s) are not closed" in res_ci_all_fail.stderr
+
+    # 4. 执行 run-check 记录客观事实与未决事项
+    res_run = run("work", "run-check", work_id, "--project", str(project_root), "--progress", "单测通过")
+    assert res_run.exit_code == 0
+
+    # 5. 校验 context --for-agent 和 resume --for-agent 输出高信噪比紧凑卡片
+    res_agent_ctx = run("context", "--for-agent", "--project", str(project_root))
+    assert "=== REPOFOUNDRY AGENT CONTEXT ===" in res_agent_ctx.stdout
+    assert "Work ID: " + work_id in res_agent_ctx.stdout
+    assert "L1 Acceptance Criteria: 指数退避算法且单测全过" in res_agent_ctx.stdout
+    assert "Latest Fact: [Machine Fact]" in res_agent_ctx.stdout
+    assert "Directives for Agent:" in res_agent_ctx.stdout
+
+    res_agent_resume = run("work", "resume", work_id, "--for-agent", "--project", str(project_root))
+    assert "=== REPOFOUNDRY AGENT CONTEXT ===" in res_agent_resume.stdout
+    assert "Work ID: " + work_id in res_agent_resume.stdout
+
+    # 6. 关闭工作项
+    res_close = run("work", "close", work_id, "--reason", "全部测试通过且算法经验证", "--project", str(project_root))
+    assert res_close.exit_code == 0
+
+    # 7. 再次执行 CI 门禁检查（单个和全仓均通过）
+    res_ci_pass = run("work", "verify-closed", work_id, "--require-fact", "--project", str(project_root))
+    assert res_ci_pass.exit_code == 0
+    assert "CI Gate PASSED" in res_ci_pass.stdout
+
+    res_ci_all_pass = run("work", "verify-closed", "--project", str(project_root))
+    assert res_ci_all_pass.exit_code == 0
+    assert "1 work item(s) properly verified and closed" in res_ci_all_pass.stdout
+
