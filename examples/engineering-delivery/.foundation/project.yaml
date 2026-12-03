@@ -1,0 +1,9 @@
+protocol_version: "0.1"
+event_store: .foundation/events.sqlite3
+capabilities: [work, checkpoint]
+profiles: [delivery]
+verification:
+  kind: automated
+  description: 运行自动化单元测试确保服务所有边界用例通过
+  command: python3 -m unittest discover -s tests
+recording_policy: advisory
