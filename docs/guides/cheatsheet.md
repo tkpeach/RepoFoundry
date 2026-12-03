@@ -71,7 +71,8 @@ repofoundry work checkpoint WORK_ID \
 | :--- | :--- | :--- |
 | `work open` | `repofoundry work open "功能名称"` | 开启一项新任务，返回 `WORK_ID` (UUID) |
 | `work criteria` | `repofoundry work criteria WORK_ID --text "标准说明" --reason "设定理由"` | 为工作项设置或更新验收门禁。**门禁变更会重置验证状态为 unknown** |
-| `work checkpoint` | `repofoundry work checkpoint WORK_ID`<br>`--progress "已完成X"`<br>`--verification passed`<br>`--scope "单测覆盖"`<br>`--evidence "日志或命令"`<br>`[--unresolved "待办"]`<br>`[--capture-git]` | 追加进度检查点。<br>`--verification` 枚举值：`passed`、`failed`、`blocked`、`not-run`、`unknown`。<br>`--evidence` 必填（或加 `--capture-git`） |
+| `work run-check` | `repofoundry work run-check WORK_ID`<br>`[-c "pytest tests/"]`<br>`[-p "完成修复"]` | **自动执行项目验证命令**，自动捕获退出码、耗时与控制台输出，打卡为机器客观事实（`kind: fact`）检查点 |
+| `work checkpoint` | `repofoundry work checkpoint WORK_ID`<br>`--progress "已完成X"`<br>`--verification passed`<br>`--scope "单测覆盖"`<br>`--evidence "日志或命令"`<br>`[--unresolved "待办"]`<br>`[--capture-git]`<br>`[--kind fact]` | 追加进度检查点。<br>`--verification` 枚举值：`passed`、`failed`、`blocked`、`not-run`、`unknown`。<br>`--evidence` 必填（或加 `--capture-git`） |
 | `work evidence` | `repofoundry work evidence WORK_ID --text "关键决策" --kind human-judgment` | 记录补充事实或决策。`--kind` 可选：`fact`、`human-judgment`（默认）、`agent-inference` |
 | `work status` | `repofoundry work status`<br>`repofoundry work status --all` | 查看当前未关闭的工作列表。加 `--all` 包含历史已关闭工作 |
 | `work close` | `repofoundry work close WORK_ID --reason "关闭理由"` | 严格门禁：**当前必须存在针对现行 criteria 的 passed 检查点，且提供非空理由**，否则拒绝关闭 |
@@ -91,6 +92,7 @@ repofoundry work checkpoint WORK_ID \
 | 命令 | 常用示例 | 作用说明 |
 | :--- | :--- | :--- |
 | `report handoff` | `repofoundry report handoff --work WORK_ID --output handoff.html --history --embed-json` | 生成最完整的任务交接报告，内嵌验证状态、Git 证据与 JSON 快照 |
+| `report pr-body` | `repofoundry report pr-body --work WORK_ID`<br>`[--output pr.md]` | **生成面向 GitHub/GitLab PR 的 Markdown 审阅简报**，内嵌任务目标、验收门禁、机器客观证据与本地复验指引 |
 | `report timeline` | `repofoundry report timeline --output timeline.html [--work WORK_ID]` | 生成事件推进的完整时间线 |
 | `report review` | `repofoundry report review --output review.html [--work WORK_ID]` | 生成技术复盘报告，汇集历史失败、关键决策与未解决事项 |
 

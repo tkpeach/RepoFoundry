@@ -161,7 +161,17 @@ def work_status(path: Path = typer.Option(Path("."), "--project"), all: bool = t
 
 
 @work_app.command("checkpoint")
-def work_checkpoint(work_id: str, progress: str = typer.Option(...), verification: str = typer.Option(...), scope: str = typer.Option(...), evidence: list[str] = typer.Option([]), unresolved: list[str] = typer.Option([]), path: Path = typer.Option(Path("."), "--project"), capture_git: bool = typer.Option(False, "--capture-git")):
+def work_checkpoint(
+    work_id: str,
+    progress: str = typer.Option(...),
+    verification: str = typer.Option(...),
+    scope: str = typer.Option(...),
+    evidence: list[str] = typer.Option([]),
+    unresolved: list[str] = typer.Option([]),
+    path: Path = typer.Option(Path("."), "--project"),
+    capture_git: bool = typer.Option(False, "--capture-git"),
+    kind: str = typer.Option("human-judgment", "--kind", help="Assertion kind: fact, human-judgment, or agent-inference."),
+):
     """Persist progress, verification scope, evidence and unresolved items."""
     from uuid import UUID
     try:
@@ -171,8 +181,86 @@ def work_checkpoint(work_id: str, progress: str = typer.Option(...), verificatio
             from repofoundry.git_evidence import capture_git as capture
             evidence = list(evidence) + [capture(s.root)]
         # 用户声明和采集到的 Git 状态均不代表验证工具结果。
-        event = s.record(UUID(work_id), "CheckpointRecorded", {"status": "open", "progress": progress, "verification_status": verification, "verification_scope": scope, "evidence": evidence, "unresolved": unresolved})
+        event = s.record(UUID(work_id), "CheckpointRecorded", {"status": "open", "progress": progress, "verification_status": verification, "verification_scope": scope, "evidence": evidence, "unresolved": unresolved}, assertion_kind=kind)
         typer.echo(f"Checkpoint persisted: {event.event_id}")
+        report_observer_failures(s)
+    except Exception as exc:
+        fail(exc)
+
+
+@work_app.command("run-check")
+def work_run_check(
+    work_id: str,
+    command: Optional[str] = typer.Option(None, "-c", "--command", help="Custom verification command to run (defaults to manifest command)."),
+    progress: str = typer.Option("Automated verification run", "-p", "--progress", help="Progress description."),
+    scope: str = typer.Option("Automated test suite", "-s", "--scope", help="Verification scope."),
+    path: Path = typer.Option(Path("."), "--project"),
+    capture_git: bool = typer.Option(True, "--capture-git/--no-capture-git", help="Capture Git status with test/code change statistics."),
+    timeout: int = typer.Option(300, "--timeout", help="Execution timeout in seconds."),
+):
+    """Execute project verification command and record machine fact checkpoint."""
+    import subprocess
+    import time
+    from uuid import UUID
+    try:
+        s = service(path)
+        cmd = command or s.manifest.verification.command
+        if not cmd or not cmd.strip():
+            desc = s.manifest.verification.description
+            raise ValueError(
+                f"No local verification command found in manifest (descriptor: {desc}). "
+                "Specify a command via --command '<cmd>'."
+            )
+
+        start_time = time.monotonic()
+        proc = subprocess.run(
+            cmd,
+            shell=True,
+            cwd=str(s.root),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        duration = time.monotonic() - start_time
+        exit_code = proc.returncode
+        passed = (exit_code == 0)
+        v_status = "passed" if passed else "failed"
+
+        max_output_len = 8000
+        combined_output = (proc.stdout or "") + ("\nSTDERR:\n" + proc.stderr if proc.stderr else "")
+        if len(combined_output) > max_output_len:
+            combined_output = combined_output[:max_output_len] + f"\n... (truncated, total {len(combined_output)} chars)"
+
+        fact_evidence = (
+            f"[Machine Fact] Command: {cmd}\n"
+            f"Exit Code: {exit_code} (Duration: {duration:.2f}s)\n"
+            f"Output Summary:\n{combined_output.strip()}"
+        )
+
+        evidence_list = [fact_evidence]
+        if capture_git:
+            from repofoundry.git_evidence import capture_git as capture
+            evidence_list.append(capture(s.root))
+
+        event = s.record(
+            UUID(work_id),
+            "CheckpointRecorded",
+            {
+                "status": "open",
+                "progress": progress,
+                "verification_status": v_status,
+                "verification_scope": scope,
+                "evidence": evidence_list,
+                "unresolved": [] if passed else ["Automated test execution failed; inspect machine fact log."],
+            },
+            source="verifier",
+            assertion_kind="fact",
+        )
+
+        status_symbol = "✓" if passed else "✗"
+        status_label = "PASSED" if passed else "FAILED"
+        typer.echo(f"{status_symbol} Verification {status_label} (exit code {exit_code} in {duration:.2f}s)")
+        typer.echo(f"Checkpoint persisted: {event.event_id} (kind: fact)")
         report_observer_failures(s)
     except Exception as exc:
         fail(exc)
@@ -367,6 +455,27 @@ def report_handoff(
     try:
         snapshot = service(path).context(work_id, include_history=history, read_only=True)
         write_report(output, render_handoff(snapshot, embed_json=embed_json))
+    except Exception as exc:
+        fail(exc)
+
+
+@report_app.command("pr-body")
+def report_pr_body(
+    work_id: str = typer.Option(..., "--work"),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="File to write PR body. If omitted, prints to stdout."),
+    path: Path = typer.Option(Path("."), "--project"),
+    history: bool = typer.Option(False, "--history", help="Include this work item's history."),
+):
+    """Generate a Markdown Pull Request description from work records."""
+    from repofoundry.reports import render_pr_body
+    try:
+        s = service(path)
+        snapshot = s.context(work_id, include_history=history, read_only=True)
+        content = render_pr_body(snapshot, command=s.manifest.verification.command)
+        if output is not None:
+            write_report(output, content)
+        else:
+            typer.echo(content)
     except Exception as exc:
         fail(exc)
 
