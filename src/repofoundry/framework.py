@@ -22,6 +22,10 @@ PROFILE_PLUGINS = {
     "baseline-comparison": (ProjectProfile.learning,),
     "learning-checkpoint": (ProjectProfile.learning,),
     "profile-delivery": (ProjectProfile.delivery,),
+    "delivery-spec-criteria": (ProjectProfile.delivery,),
+    "delivery-test-integrity": (ProjectProfile.delivery,),
+    "delivery-blast-radius": (ProjectProfile.delivery,),
+    "delivery-review-brief": (ProjectProfile.delivery,),
     "profile-experimental": (ProjectProfile.experimental,),
 }
 
@@ -45,6 +49,15 @@ def checkpoint_notes(rules, _work, payload):
     return [rule.text for rule in rules if rule.verification_status == payload.get("verification_status")]
 
 
+def validate_delivery_close(work, event):
+    if not work.evidence:
+        raise ValueError("Delivery gate: At least one verification evidence item is required before closing work")
+    has_test_delete_alert = any("ALERT test files deleted" in ev for ev in work.evidence)
+    close_reason = event.payload.get("reason", "")
+    if has_test_delete_alert and "test" not in close_reason.lower():
+        raise ValueError("Delivery gate: Test file(s) were deleted; close reason must explicitly explain test removal")
+
+
 @dataclass(frozen=True)
 class WorkResolution:
     manifest: ProjectManifest
@@ -58,6 +71,8 @@ class WorkResolution:
             WorkContribution(plugin.name, annotate_checkpoint=partial(checkpoint_notes, plugin.checkpoint_annotations))
             for plugin in self.plugins if plugin.checkpoint_annotations
         ]
+        if ProjectProfile.delivery in self.manifest.profiles:
+            contributions.append(WorkContribution("delivery-gate", validate_close=validate_delivery_close))
         return self.factory(root, WorkExtensions(contributions), manifest=self.manifest)
 
 
